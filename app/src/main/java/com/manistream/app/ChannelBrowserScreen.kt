@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -79,6 +80,7 @@ fun ChannelBrowserScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<TvChannel?>(null) }
+    val scope = rememberCoroutineScope()
 
     suspend fun refresh() {
         loading = true
@@ -102,7 +104,7 @@ fun ChannelBrowserScreen() {
                 Text("Telugu Live TV", color = Color.White, style = MaterialTheme.typography.headlineMedium)
                 Text("${channels.size} channels • iptv-org playlist", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = { kotlinx.coroutines.GlobalScope.launch(Dispatchers.Main) { refresh() } }, enabled = !loading) {
+            TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
                 Text(if (loading) "Loading…" else "Refresh", color = Aqua)
             }
         }
