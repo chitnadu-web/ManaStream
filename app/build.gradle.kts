@@ -9,6 +9,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        buildConfigField("String", "SUPABASE_URL", "\"https://nwktssfkyqtxgqmthpwe.supabase.co\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_5N8VegFrTnU5_BHBWXt7bQ_9EhIWvd9\"")
         applicationId = "com.manistream.app"
         minSdk = 23
         targetSdk = 35
@@ -18,6 +20,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
