@@ -19,12 +19,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-private val Night = Color(0xFF080D16)
-private val SurfaceDark = Color(0xFF141E2C)
-private val SurfaceRaised = Color(0xFF1D2B3D)
-private val Aqua = Color(0xFF52D6C5)
-private val Gold = Color(0xFFFFC66D)
-private val Muted = Color(0xFF9EACBD)
+val Night = Color(0xFF080D16)
+val SurfaceDark = Color(0xFF141E2C)
+val SurfaceRaised = Color(0xFF1D2B3D)
+val Aqua = Color(0xFF52D6C5)
+val Gold = Color(0xFFFFC66D)
+val Muted = Color(0xFF9EACBD)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,7 +81,7 @@ private fun BrandHeader() {
 }
 
 @Composable
-private fun NavChip(label: String, active: Boolean, onClick: () -> Unit) {
+fun NavChip(label: String, active: Boolean, onClick: () -> Unit) {
     Surface(color = if (active) Aqua else SurfaceRaised, shape = RoundedCornerShape(30.dp), modifier = Modifier.clickable { onClick() }) {
         Text(label, color = if (active) Night else Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp), fontWeight = FontWeight.Bold)
     }
