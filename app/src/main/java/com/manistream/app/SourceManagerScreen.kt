@@ -94,6 +94,8 @@ fun SourceManagerScreen() {
         Spacer(Modifier.height(6.dp))
         Text("Connect playlists and metadata feeds you are authorised to use.", color = Muted)
         Spacer(Modifier.height(16.dp))
+        RemoteSourceSection()
+        Spacer(Modifier.height(16.dp))
         Surface(color = SurfaceDark, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Add a source", color = Color.White, fontWeight = FontWeight.Bold)
