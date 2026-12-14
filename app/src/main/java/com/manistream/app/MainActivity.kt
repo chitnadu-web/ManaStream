@@ -91,7 +91,7 @@ fun NavChip(label: String, active: Boolean, onClick: () -> Unit) {
 private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate: (String) -> Unit) {
     when (selected) {
         "Home" -> HomeScreen(modifier, navigate)
-        "Live TV" -> DetailScreen("Live TV", "Browse live channels by language and category.", listOf("Telugu", "Hindi", "Tamil", "Malayalam", "Kannada", "English", "News", "Devotional"))
+        "Live TV" -> ChannelBrowserScreen()
         "Movies" -> DetailScreen("Movies", "Discover films from your enabled sources.", listOf("Telugu", "Hindi", "Tamil", "Malayalam", "Kannada", "English"))
         "Series" -> DetailScreen("Series", "Explore series and episodic collections.", listOf("Telugu", "Hindi", "Tamil", "English", "Originals"))
         "Sports" -> DetailScreen("Sports", "Find authorised live sports streams and event listings.", listOf("Cricket", "Football", "Tennis", "Motorsport", "Highlights"))
