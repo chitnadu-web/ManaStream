@@ -96,7 +96,7 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
         "Series" -> DetailScreen("Series", "Explore series and episodic collections.", listOf("Telugu", "Hindi", "Tamil", "English", "Originals"))
         "Sports" -> DetailScreen("Sports", "Find authorised live sports streams and event listings.", listOf("Cricket", "Football", "Tennis", "Motorsport", "Highlights"))
         "My List" -> DetailScreen("My List", "Your saved channels, films and series will appear here.", listOf("Favourites", "Watch history"))
-        else -> DetailScreen("Source Manager", "Connect and manage sources you are authorised to use. Refresh compatible sources without rebuilding the app.", listOf("Live TV playlists", "Movie catalogues", "Series catalogues", "Refresh sources", "Source permissions"))
+        else -> SourceManagerScreen()
     }
 }
 
