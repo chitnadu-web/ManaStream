@@ -180,7 +180,18 @@ fun ChannelBrowserScreen() {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     ChannelList(filtered, selected, { selected = it }, Modifier.weight(0.38f).fillMaxHeight())
                     Column(Modifier.weight(0.62f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("NOW PLAYING", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("NOW PLAYING", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            if (selected != null) {
+                                FilledTonalButton(
+                                    onClick = { setFullScreen(true) },
+                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = SurfaceRaised, contentColor = Aqua),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                                ) {
+                                    Text("⛶  FULL SCREEN", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                         if (selected != null) {
                             Text(selected!!.name, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             ChannelPlayer(selected!!.streamUrl, Modifier.fillMaxWidth().weight(1f), onFullScreen = { setFullScreen(true) })
