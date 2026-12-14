@@ -1,16 +1,24 @@
 package com.manistream.app
 
+import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -36,7 +44,7 @@ private suspend fun loadTeluguChannels(): List<TvChannel> = withContext(Dispatch
         connectTimeout = 15000
         readTimeout = 20000
         instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "Akashavani/0.2")
+        setRequestProperty("User-Agent", "Akashavani/0.3")
         setRequestProperty("Accept", "application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*")
     }
     try {
@@ -80,14 +88,34 @@ fun ChannelBrowserScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<TvChannel?>(null) }
+    var fullScreen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val activity = context as? Activity
+
+    fun setFullScreen(enabled: Boolean) {
+        fullScreen = enabled
+        activity?.requestedOrientation = if (enabled) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    BackHandler(enabled = fullScreen) { setFullScreen(false) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
 
     suspend fun refresh() {
         loading = true
         error = null
         try {
             channels = loadTeluguChannels()
-            if (channels.isEmpty()) error = "The playlist loaded, but no playable channel entries were found."
+            if (channels.isEmpty()) error = "The playlist loaded, but no channel entries were found."
         } catch (e: Exception) {
             error = e.message ?: "Unable to load the Telugu playlist."
         } finally {
@@ -96,61 +124,138 @@ fun ChannelBrowserScreen() {
     }
 
     LaunchedEffect(Unit) { refresh() }
-    val filtered = channels.filter { it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true) }
+    val filtered = channels.filter {
+        it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true)
+    }
 
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("Telugu Live TV", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-                Text("${channels.size} channels • iptv-org playlist", color = Muted, style = MaterialTheme.typography.bodySmall)
+    if (fullScreen && selected != null) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            ChannelPlayer(
+                streamUrl = selected!!.streamUrl,
+                modifier = Modifier.fillMaxSize(),
+                fullScreen = true
+            )
+            Surface(
+                color = Color(0xCC101820),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(16.dp).clickable { setFullScreen(false) }
+            ) {
+                Text("✕  Exit full screen", color = Color.White, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
             }
-            TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
-                Text(if (loading) "Loading…" else "Refresh", color = Aqua)
-            }
+            Text(selected!!.name, color = Color.White, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(22.dp))
         }
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Search Telugu channels") }
-        )
-        if (selected != null) {
-            Text("Now playing: ${selected!!.name}", color = Aqua, style = MaterialTheme.typography.titleSmall)
-            ChannelPlayer(selected!!.streamUrl, Modifier.fillMaxWidth().height(220.dp))
-        }
-        if (loading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-        error?.let { Text(it, color = Color(0xFFFF9B75), style = MaterialTheme.typography.bodySmall) }
-        if (!loading && error == null) {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(filtered) { channel ->
-                    Surface(
-                        color = if (selected?.streamUrl == channel.streamUrl) SurfaceRaised else SurfaceDark,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f)) {
-                                Text(channel.name, color = Color.White, style = MaterialTheme.typography.titleSmall)
-                                Text(channel.group, color = Muted, style = MaterialTheme.typography.labelSmall)
-                            }
-                            Button(onClick = { selected = channel }, colors = ButtonDefaults.buttonColors(containerColor = Aqua)) {
-                                Text("Play", color = Night)
-                            }
-                        }
+        return
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
+        val wideLayout = maxWidth >= 850.dp
+        Column(Modifier.fillMaxSize().padding(if (wideLayout) 24.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("LIVE TELEVISION", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("Telugu channels", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                    Text("${channels.size} channels available", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
+                        Text(if (loading) "Loading…" else "↻ Refresh", color = Aqua)
                     }
                 }
             }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                label = { Text("Search channels") },
+                placeholder = { Text("Type a channel name…") }
+            )
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
+            error?.let { Text(it, color = Color(0xFFFF9B75), style = MaterialTheme.typography.bodySmall) }
+
+            if (wideLayout) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    ChannelList(filtered, selected, { selected = it }, Modifier.weight(0.38f).fillMaxHeight())
+                    Column(Modifier.weight(0.62f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("NOW PLAYING", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        if (selected != null) {
+                            Text(selected!!.name, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            ChannelPlayer(selected!!.streamUrl, Modifier.fillMaxWidth().weight(1f), onFullScreen = { setFullScreen(true) })
+                        } else {
+                            Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                                Text("Choose a channel to start watching", color = Muted)
+                            }
+                        }
+                        Text("Select any channel from the list. Use full screen for a TV-style viewing experience.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            } else {
+                if (selected != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("NOW PLAYING", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(selected!!.name, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(onClick = { setFullScreen(true) }) { Text("⛶ Full screen", color = Aqua) }
+                    }
+                    ChannelPlayer(selected!!.streamUrl, Modifier.fillMaxWidth().height(220.dp), onFullScreen = { setFullScreen(true) })
+                }
+                ChannelList(filtered, selected, { selected = it }, Modifier.weight(1f).fillMaxWidth())
+            }
+            Text("Stream availability depends on the broadcaster. Only watch streams you are authorised to access.",
+                color = Muted, style = MaterialTheme.typography.labelSmall)
         }
-        Text("Only use streams you are authorised to access. Availability depends on each broadcaster.", color = Muted, style = MaterialTheme.typography.labelSmall)
     }
 }
 
 @Composable
-private fun ChannelPlayer(streamUrl: String, modifier: Modifier = Modifier) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+private fun ChannelList(
+    channels: List<TvChannel>,
+    selected: TvChannel?,
+    onSelect: (TvChannel) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("CHANNEL GUIDE", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            Text("${channels.size} results", color = Muted, style = MaterialTheme.typography.labelSmall)
+        }
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(channels, key = { it.streamUrl }) { channel ->
+                val active = selected?.streamUrl == channel.streamUrl
+                Surface(
+                    color = if (active) Color(0xFF183B40) else SurfaceDark,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onSelect(channel) }
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(38.dp).background(if (active) Aqua.copy(alpha = 0.18f) else SurfaceRaised, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            Text(channel.name.take(1).uppercase(), color = if (active) Aqua else Color.White, fontWeight = FontWeight.Black)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text(channel.group, color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(if (active) "PLAYING" else "▶", color = if (active) Aqua else Muted, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelPlayer(
+    streamUrl: String,
+    modifier: Modifier = Modifier,
+    fullScreen: Boolean = false,
+    onFullScreen: (() -> Unit)? = null
+) {
+    val context = LocalContext.current
     var playbackError by remember(streamUrl) { mutableStateOf<String?>(null) }
     val player = remember(streamUrl) {
         ExoPlayer.Builder(context).build().apply {
@@ -164,19 +269,20 @@ private fun ChannelPlayer(streamUrl: String, modifier: Modifier = Modifier) {
             prepare()
         }
     }
-    DisposableEffect(player) {
-        onDispose { player.release() }
-    }
+    DisposableEffect(player) { onDispose { player.release() } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         AndroidView(
             modifier = Modifier.fillMaxWidth().weight(1f),
             factory = { ctx -> PlayerView(ctx).apply {
                 this.player = player
                 useController = true
+                controllerAutoShow = true
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             } },
             update = { it.player = player }
         )
-        playbackError?.let { Text("Playback failed: $it. This stream may be offline or unsupported.", color = Color(0xFFFF9B75), style = MaterialTheme.typography.labelSmall) }
+        playbackError?.let {
+            Text("Playback failed: $it. This stream may be offline or unsupported.", color = Color(0xFFFF9B75), style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
