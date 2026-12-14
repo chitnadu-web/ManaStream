@@ -24,19 +24,19 @@ private val Mint = Color(0xFF67D5C2)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ManaStreamApp() }
+        setContent { AkashavaniApp() }
     }
 }
 
 @Composable
-fun ManaStreamApp() {
+fun AkashavaniApp() {
     var selected by remember { mutableStateOf("Home") }
     val tabs = listOf("Home", "Live TV", "Movies", "Sports", "Sources")
     MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Ink, surface = Panel)) {
         Row(Modifier.fillMaxSize().background(Ink)) {
             Column(Modifier.width(190.dp).fillMaxHeight().padding(18.dp)) {
-                Text("MANA", color = Mint, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                Text("STREAM", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("AKASHA", color = Mint, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                Text("VANI", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(30.dp))
                 tabs.forEach { tab ->
                     Surface(color = if (selected == tab) Panel else Color.Transparent, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { selected = tab }) {
