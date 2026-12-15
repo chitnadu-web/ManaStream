@@ -109,7 +109,7 @@ async function deleteSource(id){if(!confirm('Delete this source?'))return;const 
 $('reload').onclick=()=>loadSources(false);
 $('signin').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});message('authmsg',error?error.message:'Signed in.');if(!error)await showSession()};
 $('signup').onclick=async()=>{const {data,error}=await db.auth.signUp({email:$('email').value,password:$('password').value});message('authmsg',error?error.message:(data.session?'Account created.':'Account created. Check your email to confirm, then sign in.'))};
-async function loadPlugins(){
+async function loadPlugins(readOnly){
  const {data,error}=await db.from('cloudstream_plugin_catalog').select('*').order('display_name');
  if(error){message('pluginMsg','Could not load plugin catalogue: '+error.message);return}
  $('pluginCount').textContent=data.filter(p=>p.enabled&&p.reviewed).length+' approved';
@@ -118,10 +118,7 @@ async function loadPlugins(){
   <div class="small">${escapeHtml(p.repository_name)} • ${escapeHtml(p.internal_name)} • ${escapeHtml(p.language)} • API ${p.api_version}</div>
   <div class="small">SHA-256: ${escapeHtml(p.sha256)}</div>
   <div class="small">${escapeHtml(p.download_url)}</div>
-  <div class="actions">
-   <button class="secondary" data-approve="${p.id}" data-enabled="${p.enabled}" data-reviewed="${p.reviewed}">${p.enabled&&p.reviewed?'Disable':'Review & enable'}</button>
-   <button class="danger" data-plugin-delete="${p.id}">Delete</button>
-  </div></div>`).join(''):'<p>No plugins registered yet.</p>';
+  <div class="actions">${readOnly?'':'<button class="secondary" data-approve="'+p.id+'" data-enabled="'+p.enabled+'" data-reviewed="'+p.reviewed+'">'+(p.enabled&&p.reviewed?'Disable':'Review & enable')+'</button><button class="danger" data-plugin-delete="'+p.id+'">Delete</button>'}</div></div>`).join(''):'<p>No plugins registered yet.</p>';
  $('pluginList').querySelectorAll('[data-approve]').forEach(b=>b.onclick=async()=>{
   const enable=!(b.dataset.enabled==='true'&&b.dataset.reviewed==='true');
   const {error}=await db.from('cloudstream_plugin_catalog').update({enabled:enable,reviewed:enable,updated_at:new Date().toISOString()}).eq('id',b.dataset.approve);
@@ -154,7 +151,7 @@ $('pluginSave').onclick=async()=>{
  message('pluginMsg',error?'Registration failed: '+error.message:'Plugin version registered as disabled and unreviewed. Review it before enabling.');
  if(!error){['pluginRepo','pluginInternal','pluginName','pluginLanguage','pluginDescription','pluginUrl','pluginHash'].forEach(id=>$(id).value='');await loadPlugins();}
 };
-$('pluginReload').onclick=loadPlugins;
+$('pluginReload').onclick=()=>loadPlugins(false);
 $('signout').onclick=async()=>{await db.auth.signOut();clearForm();await showSession()};
 db.auth.onAuthStateChange(()=>showSession());showSession();
 </script></body></html>
