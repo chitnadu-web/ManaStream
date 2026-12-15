@@ -71,7 +71,7 @@ private suspend fun loadCncCatalogue(): ExtensionCatalogue {
             item.optJSONArray("authors")?.asStrings().orEmpty()
         )
     }
-    ExtensionCatalogue(
+    return ExtensionCatalogue(
         manifest.optString("name", "CNC Repository"),
         manifest.optString("description"),
         entries
