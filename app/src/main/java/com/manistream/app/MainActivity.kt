@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AkashavaniApp() {
     var selected by remember { mutableStateOf("Home") }
-    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "My List")
+    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "Providers", "My List")
     MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, background = Night, surface = SurfaceDark)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
             if (maxWidth < 700.dp) {
@@ -96,6 +96,7 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
         "Movies" -> BackendMediaScreen("MOVIE")
         "Series" -> BackendMediaScreen("SERIES")
         "Sports" -> BackendMediaScreen("SPORTS")
+        "Providers" -> ApprovedProvidersScreen()
         "My List" -> DetailScreen("My List", "Your saved channels, films and series will appear here.", listOf("Favourites", "Watch history"))
         else -> DetailScreen(selected, "Your content will appear here when supported sources are connected.", emptyList())
     }

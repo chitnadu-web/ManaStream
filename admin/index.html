@@ -58,7 +58,7 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
     <div><label>Plugin version (integer)</label><input id="pluginVersion" type="number" min="0" value="1"></div>
     <div><label>CloudStream API version (integer)</label><input id="pluginApi" type="number" min="0" value="1"></div>
     <div><label>Plugin download URL (HTTPS)</label><input id="pluginUrl" type="url" placeholder="https://.../provider.cs3"></div>
-    <div><label>SHA-256 (64 hexadecimal characters)</label><input id="pluginHash" placeholder="SHA-256 checksum"></div>
+    <div><label>SHA-256 (64 hex characters, optional sha256- prefix)</label><input id="pluginHash" placeholder="SHA-256 checksum"></div>
   </div>
   <div style="margin-top:12px"><label>Description</label><input id="pluginDescription" placeholder="What this provider does"></div>
   <div class="actions"><button id="pluginSave">Register plugin version</button><button id="pluginReload" class="secondary">Refresh plugins</button></div>
@@ -144,8 +144,8 @@ $('pluginSave').onclick=async()=>{
   sha256:$('pluginHash').value.trim(),
   enabled:false,reviewed:false
  };
- if(!row.repository_name||!row.internal_name||!row.display_name||!row.download_url.startsWith('https://')||! /^[a-fA-F0-9]{64}$/.test(row.sha256)||!Number.isInteger(row.version)||row.version<0||!Number.isInteger(row.api_version)||row.api_version<0){
-  message('pluginMsg','Complete all required fields. Use an HTTPS download URL and a valid 64-character SHA-256 checksum.');return;
+ if(!row.repository_name||!row.internal_name||!row.display_name||!row.download_url.startsWith('https://')||! /^(?:sha256-)?[a-fA-F0-9]{64}$/i.test(row.sha256)||!Number.isInteger(row.version)||row.version<0||!Number.isInteger(row.api_version)||row.api_version<0){
+  message('pluginMsg','Complete all required fields. Use an HTTPS download URL and a valid SHA-256 checksum (64 hexadecimal characters, optionally prefixed with sha256-).');return;
  }
  const {error}=await db.from('cloudstream_plugin_catalog').insert(row);
  message('pluginMsg',error?'Registration failed: '+error.message:'Plugin version registered as disabled and unreviewed. Review it before enabling.');

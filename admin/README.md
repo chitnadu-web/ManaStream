@@ -16,7 +16,7 @@ where email = 'YOUR_ADMIN_EMAIL';
 ```
 
 4. Sign out and sign back in to refresh the JWT. The dashboard checks `app_metadata.role = admin`.
-5. Run migrations in order: `001_source_catalog.sql`, then `002_cloudstream_plugin_catalog.sql`.
+5. Run migrations in order: `001_source_catalog.sql`, `002_cloudstream_plugin_catalog.sql`, then `003_cloudstream_sha256_prefix.sql`.
 6. Deploy `admin/index.html` as a static site. The Supabase project URL and publishable key in the page are public client settings; never put a service-role key in the page or Android app.
 
 ## Central CloudStream plugin catalogue
@@ -30,9 +30,9 @@ The CloudStream plugin section stores centrally approved plugin-version metadata
 
 New rows are disabled and unreviewed. An administrator must use **Review & enable** to publish a plugin version to clients. Public/authenticated clients can read only rows where both `enabled` and `reviewed` are true. Only users with the server-controlled `app_metadata.role = admin` claim can manage rows.
 
-The dashboard validates HTTPS URLs and 64-character SHA-256 values before registration. The checksum must be calculated from the exact binary at the supplied download URL. Re-check it whenever a binary changes.
+The dashboard validates HTTPS URLs and SHA-256 values (64 hexadecimal characters, optionally prefixed with `sha256-`) before registration. The checksum must be calculated from the exact binary at the supplied download URL. Re-check it whenever a binary changes.
 
-**Important:** this is the central approval/metadata layer, not yet a CloudStream plugin execution service. It does not download, sandbox, install, update or execute `.cs3` binaries. The Android application still needs a compatible CloudStream runtime and client-side installer/synchronisation implementation before approved providers can run. Do not enable plugins unless their provenance, licence, compatibility and stream rights have been reviewed.
+**Important:** this is the central approval/metadata layer, not a CloudStream plugin execution service. The current Android viewer reads only reviewed and enabled records and can download a `.cs3` package into private app storage after checking its SHA-256 checksum. It does not install, load or execute the package; a compatible CloudStream runtime and client-side provider integration are still required before approved providers can run. Do not enable plugins unless their provenance, licence, compatibility and stream rights have been reviewed.
 
 ## Security
 
@@ -45,4 +45,4 @@ The dashboard validates HTTPS URLs and 64-character SHA-256 values before regist
 
 ## App behaviour
 
-The Android app currently fetches enabled source catalogue entries and can parse supported playlist/EPG data. CloudStream repository browsing currently reads repository metadata only. Central plugin approval records are now stored separately; the app does not yet install or execute those plugins.
+The Android app fetches enabled M3U/EPG source entries and matches XMLTV now/next programmes to playlist channel IDs. The viewer provider catalogue reads the separately managed reviewed+enabled plugin records and verifies downloads against the recorded SHA-256. It does not execute provider packages.
