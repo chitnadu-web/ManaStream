@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AkashavaniApp() {
     var selected by remember { mutableStateOf("Home") }
-    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "My List", "Sources", "Extensions")
+    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "My List")
     MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, background = Night, surface = SurfaceDark)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
             if (maxWidth < 700.dp) {
@@ -92,12 +92,11 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
     when (selected) {
         "Home" -> HomeScreen(modifier, navigate)
         "Live TV" -> ChannelBrowserScreen()
-        "Extensions" -> ExtensionsScreen()
         "Movies" -> DetailScreen("Movies", "Discover films from your enabled sources.", listOf("Telugu", "Hindi", "Tamil", "Malayalam", "Kannada", "English"))
         "Series" -> DetailScreen("Series", "Explore series and episodic collections.", listOf("Telugu", "Hindi", "Tamil", "English", "Originals"))
         "Sports" -> DetailScreen("Sports", "Find authorised live sports streams and event listings.", listOf("Cricket", "Football", "Tennis", "Motorsport", "Highlights"))
         "My List" -> DetailScreen("My List", "Your saved channels, films and series will appear here.", listOf("Favourites", "Watch history"))
-        else -> SourceManagerScreen()
+        else -> DetailScreen(selected, "Your content will appear here when supported sources are connected.", emptyList())
     }
 }
 
