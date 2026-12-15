@@ -22,7 +22,7 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
 </head>
 <body><main>
 <div class="brand">AKASHAVANI / ADMIN</div><h1>Source catalogue</h1>
-<p>Manage authorised M3U/M3U8 playlists, JSON catalogues and XMLTV programme guides. Changes appear in connected app installs when they refresh.</p>
+<p>Manage your authorised M3U/M3U8 playlists, CloudStream repositories and XMLTV programme guides. Updates are picked up by connected Akashavani apps when they refresh. Changes appear in connected app installs when they refresh.</p>
 <section id="auth" class="panel">
 <h2>Administrator sign in</h2>
 <div class="grid">
@@ -40,7 +40,7 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
 <div class="grid">
 <div><label>Source name</label><input id="name" placeholder="Example: My licensed playlist"></div>
 <div><label>Source URL (HTTPS)</label><input id="url" type="url" placeholder="https://example.com/list.m3u"></div>
-<div><label>Type</label><select id="type"><option>M3U / M3U8</option><option>JSON catalogue</option><option>XMLTV EPG</option></select></div>
+<div><label>Type</label><select id="type"><option>M3U / M3U8</option><option>JSON catalogue</option><option>XMLTV EPG</option><option>CloudStream repository</option></select></div>
 <div><label>Category</label><input id="category" placeholder="Telugu, News, General…"></div>
 </div>
 <div class="actions"><button id="save">Save source</button><button id="cancel" class="secondary hidden">Cancel edit</button><button id="reload" class="secondary">Refresh list</button></div>
@@ -84,7 +84,7 @@ $('save').onclick=async()=>{
  const row={name,url,type,category,updated_at:new Date().toISOString()};
  const result=id?await db.from('source_catalog').update(row).eq('id',id):await db.from('source_catalog').insert(row);
  if(result.error){message('appmsg','Save failed: '+result.error.message);return}
- message('appmsg','Source saved. Refresh the app Source Manager to retrieve the update.');clearForm();await loadSources(false);
+ message('appmsg','Source saved. Connected Akashavani apps will retrieve this source on their next refresh.');clearForm();await loadSources(false);
 };
 async function toggleSource(id,enabled){const {error}=await db.from('source_catalog').update({enabled:!enabled,updated_at:new Date().toISOString()}).eq('id',id);message('appmsg',error?'Update failed: '+error.message:'Source status updated.');await loadSources(false)}
 async function deleteSource(id){if(!confirm('Delete this source?'))return;const {error}=await db.from('source_catalog').delete().eq('id',id);message('appmsg',error?'Delete failed: '+error.message:'Source deleted.');await loadSources(false)}
