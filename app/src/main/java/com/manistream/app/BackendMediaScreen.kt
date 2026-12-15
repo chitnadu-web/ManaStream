@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withContext\nimport kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
@@ -107,7 +107,7 @@ fun BackendMediaScreen(kind: String) {
     var selected by remember(kind) { mutableStateOf<BackendMedia?>(null) }
     var loading by remember(kind) { mutableStateOf(true) }
     var error by remember(kind) { mutableStateOf<String?>(null) }
-    var query by remember(kind) { mutableStateOf("") }
+    var query by remember(kind) { mutableStateOf("") }\n    val scope = rememberCoroutineScope()
 
     suspend fun refresh() {
         loading = true
@@ -130,7 +130,7 @@ fun BackendMediaScreen(kind: String) {
                 Text(if (selected == null) "Browse your library" else selected!!.title, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                 Text("${items.size} items from your enabled playlists", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = { kotlinx.coroutines.MainScope().launch { refresh() } }, enabled = !loading) {
+            TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
                 Text(if (loading) "Loading…" else "Refresh", color = Aqua)
             }
         }
