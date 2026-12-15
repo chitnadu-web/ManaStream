@@ -119,7 +119,7 @@ private suspend fun loadCloudStreamPlugins(): Pair<List<CsPluginInfo>, List<Stri
             errors += source.name + ": " + (e.message ?: "could not load repository")
         }
     }
-    plugins.distinctBy { it.internalName.ifBlank { it.packageUrl } } to errors
+    return plugins.distinctBy { it.internalName.ifBlank { it.packageUrl } } to errors
 }
 
 @Composable
