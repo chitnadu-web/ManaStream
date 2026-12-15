@@ -82,7 +82,7 @@ async function showSession(){
  $('who').textContent=session.user.email||'Signed in';
  const role=session.user.app_metadata?.role;
  if(role!=='admin'){message('appmsg','Signed in, but this account is not an administrator yet. In Supabase SQL Editor, grant the admin role to this exact account using the setup SQL documented in admin/README.md.');$('save').disabled=true;await loadSources(true);return}
- $('save').disabled=false;await loadSources(false);await loadPlugins();
+ $('save').disabled=false;await loadSources(false);await loadPlugins(false);
 }
 async function loadSources(readOnly){
  const {data,error}=await db.from('source_catalog').select('*').order('name');
@@ -123,12 +123,12 @@ async function loadPlugins(readOnly){
   const enable=!(b.dataset.enabled==='true'&&b.dataset.reviewed==='true');
   const {error}=await db.from('cloudstream_plugin_catalog').update({enabled:enable,reviewed:enable,updated_at:new Date().toISOString()}).eq('id',b.dataset.approve);
   message('pluginMsg',error?'Plugin update failed: '+error.message:(enable?'Plugin marked reviewed and enabled for all clients.':'Plugin disabled for all clients.'));
-  await loadPlugins();
+  await loadPlugins(false);
  });
  $('pluginList').querySelectorAll('[data-plugin-delete]').forEach(b=>b.onclick=async()=>{
   if(!confirm('Delete this plugin version from the central catalogue?'))return;
   const {error}=await db.from('cloudstream_plugin_catalog').delete().eq('id',b.dataset.pluginDelete);
-  message('pluginMsg',error?'Delete failed: '+error.message:'Plugin version deleted.');await loadPlugins();
+  message('pluginMsg',error?'Delete failed: '+error.message:'Plugin version deleted.');await loadPlugins(false);
  });
 }
 $('pluginSave').onclick=async()=>{
@@ -149,7 +149,7 @@ $('pluginSave').onclick=async()=>{
  }
  const {error}=await db.from('cloudstream_plugin_catalog').insert(row);
  message('pluginMsg',error?'Registration failed: '+error.message:'Plugin version registered as disabled and unreviewed. Review it before enabling.');
- if(!error){['pluginRepo','pluginInternal','pluginName','pluginLanguage','pluginDescription','pluginUrl','pluginHash'].forEach(id=>$(id).value='');await loadPlugins();}
+ if(!error){['pluginRepo','pluginInternal','pluginName','pluginLanguage','pluginDescription','pluginUrl','pluginHash'].forEach(id=>$(id).value='');await loadPlugins(false);}
 };
 $('pluginReload').onclick=()=>loadPlugins(false);
 $('signout').onclick=async()=>{await db.auth.signOut();clearForm();await showSession()};
