@@ -290,7 +290,7 @@ private fun ChannelPlayer(
                 Surface(
                     color = Color(0xCC101820),
                     shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).clickable { onFullScreen() }
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).clickable { onFullScreen() }
                 ) {
                     Text(
                         if (fullScreen) "⛶  EXIT FULL SCREEN" else "⛶  FULL SCREEN",
