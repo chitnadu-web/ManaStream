@@ -71,6 +71,12 @@ private suspend fun checkSource(source: AkashSource): String = withContext(Dispa
             "JSON catalogue" -> {
                 JSONObject(body); "Connected • JSON document valid"
             }
+            "CloudStream repository" -> {
+                val manifest = JSONObject(body)
+                val lists = manifest.optJSONArray("pluginLists")
+                if (lists != null && lists.length() > 0) "Repository reachable • " + lists.length() + " plugin catalogue(s) listed"
+                else "URL reachable, but CloudStream pluginLists were not found"
+            }
             else -> "Repository reachable • metadata only"
         }
     } catch (e: Exception) {
@@ -86,7 +92,7 @@ fun SourceManagerScreen() {
     var type by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("M3U / M3U8") }
     var saved by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(loadSavedSources(context)) }
     var checking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    var notice by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Add your own authorised playlist or catalogue URL.") }
+    var notice by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Add authorised M3U playlists, CloudStream repositories or EPG feeds.") }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp)) {
@@ -126,7 +132,7 @@ fun SourceManagerScreen() {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Source name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("HTTPS source URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("M3U / M3U8", "JSON catalogue", "XMLTV EPG").forEach { option ->
+                    listOf("M3U / M3U8", "CloudStream repository", "JSON catalogue", "XMLTV EPG").forEach { option ->
                         NavChip(option, type == option) { type = option }
                     }
                 }
