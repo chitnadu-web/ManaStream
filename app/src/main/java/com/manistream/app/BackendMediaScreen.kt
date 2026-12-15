@@ -13,7 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext\nimport kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
@@ -107,7 +108,8 @@ fun BackendMediaScreen(kind: String) {
     var selected by remember(kind) { mutableStateOf<BackendMedia?>(null) }
     var loading by remember(kind) { mutableStateOf(true) }
     var error by remember(kind) { mutableStateOf<String?>(null) }
-    var query by remember(kind) { mutableStateOf("") }\n    val scope = rememberCoroutineScope()
+    var query by remember(kind) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
 
     suspend fun refresh() {
         loading = true
