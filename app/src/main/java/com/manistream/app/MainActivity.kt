@@ -102,6 +102,8 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
 
 @Composable
 private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit) {
+    var backendItems by remember { mutableStateOf<List<BackendMedia>>(emptyList()) }
+    LaunchedEffect(Unit) { try { backendItems = loadBackendMedia() } catch (_: Exception) { backendItems = emptyList() } }
     LazyColumn(modifier.padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -140,10 +142,10 @@ private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit
                 }
             }
         }
-        item { ContentRow("Live now", listOf("TELUGU", "NEWS 24/7", "CRICKET", "SPORTS"), Aqua, "LIVE", navigate) }
-        item { ContentRow("Popular in Indian cinema", listOf("TELUGU CINEMA", "HINDI HITS", "TAMIL FILMS", "MALAYALAM"), Color(0xFFFF9B75), "MOVIES", navigate) }
-        item { ContentRow("Series to explore", listOf("DRAMA", "THRILLER", "COMEDY", "DOCUMENTARY"), Color(0xFFB69CFF), "SERIES", navigate) }
-        item { ContentRow("Sports centre", listOf("CRICKET", "FOOTBALL", "TENNIS", "HIGHLIGHTS"), Gold, "SPORTS", navigate) }
+        if (backendItems.any { it.kind == "LIVE_TV" }) item { ContentRow("Live from your playlists", backendItems.filter { it.kind == "LIVE_TV" }.take(8).map { it.title }, Aqua, "LIVE", navigate) }
+        if (backendItems.any { it.kind == "MOVIE" }) item { ContentRow("Movies from your playlists", backendItems.filter { it.kind == "MOVIE" }.take(8).map { it.title }, Color(0xFFFF9B75), "MOVIES", navigate) }
+        if (backendItems.any { it.kind == "SERIES" }) item { ContentRow("Series from your playlists", backendItems.filter { it.kind == "SERIES" }.take(8).map { it.title }, Color(0xFFB69CFF), "SERIES", navigate) }
+        if (backendItems.any { it.kind == "SPORTS" }) item { ContentRow("Sports from your playlists", backendItems.filter { it.kind == "SPORTS" }.take(8).map { it.title }, Gold, "SPORTS", navigate) }
     }
 }
 
