@@ -124,7 +124,7 @@ private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit
                         Button(onClick = { navigate("Movies") }, colors = ButtonDefaults.buttonColors(containerColor = Aqua), shape = RoundedCornerShape(10.dp)) {
                             Text("Explore movies", color = Night, fontWeight = FontWeight.Bold)
                         }
-                        OutlinedButton(onClick = { navigate("My List") }, shape = RoundedCornerShape(10.dp)) { Text("My List", color = Color.White) }
+                        OutlinedButton(onClick = { navigate("Live TV") }, shape = RoundedCornerShape(10.dp)) { Text("Watch Live TV", color = Color.White) }
                     }
                 }
                 Text("A", color = Color.White.copy(alpha = 0.12f), fontWeight = FontWeight.Black, style = MaterialTheme.typography.displayLarge, modifier = Modifier.align(Alignment.CenterEnd))
