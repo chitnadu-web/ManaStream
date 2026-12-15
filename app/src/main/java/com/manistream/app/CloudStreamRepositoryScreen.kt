@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +57,19 @@ private suspend fun getJsonText(url: String): String = withContext(Dispatchers.I
     } finally { connection.disconnect() }
 }
 
-private suspend fun getConfiguredCloudStreamRepos(): List<CsRepoSource> = withContext(Dispatchers.IO) {
+private suspend fun getConfiguredCloudStreamRepos(context: Context): List<CsRepoSource> = withContext(Dispatchers.IO) {
+    val collected = mutableListOf<CsRepoSource>()
+    try {
+        val raw = context.getSharedPreferences("akashavani_sources", Context.MODE_PRIVATE).getString("sources", null)
+        val saved = JSONArray(raw ?: "[]")
+        for (i in 0 until saved.length()) {
+            val row = saved.optJSONObject(i) ?: continue
+            if (row.optString("type") == "CloudStream repository") {
+                val url = row.optString("url").trim()
+                if (url.startsWith("https://", true)) collected += CsRepoSource(row.optString("name").ifBlank { "CloudStream repository" }, url)
+            }
+        }
+    } catch (_: Exception) { }
     val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url&enabled=eq.true&type=eq.CloudStream%20repository&order=name.asc")
     val connection = (endpoint.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
@@ -69,16 +83,19 @@ private suspend fun getConfiguredCloudStreamRepos(): List<CsRepoSource> = withCo
         val status = connection.responseCode
         if (status !in 200..299) throw IllegalStateException("Backend returned HTTP $status")
         val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-        (0 until rows.length()).mapNotNull { index ->
+        collected += (0 until rows.length()).mapNotNull { index ->
             val row = rows.getJSONObject(index)
             val url = row.optString("url").trim()
             if (url.startsWith("https://", true)) CsRepoSource(row.optString("name").ifBlank { "CloudStream repository" }, url) else null
         }
+    } catch (_: Exception) {
+        // Keep locally configured repositories available when the remote catalogue is offline.
     } finally { connection.disconnect() }
+    collected.distinctBy { it.manifestUrl }
 }
 
-private suspend fun loadCloudStreamPlugins(): Pair<List<CsPluginInfo>, List<String>> {
-    val repositories = getConfiguredCloudStreamRepos()
+private suspend fun loadCloudStreamPlugins(context: Context): Pair<List<CsPluginInfo>, List<String>> {
+    val repositories = getConfiguredCloudStreamRepos(context)
     if (repositories.isEmpty()) return emptyList<CsPluginInfo>() to listOf("No enabled CloudStream repositories are configured in the Akashavani admin dashboard.")
     val plugins = mutableListOf<CsPluginInfo>()
     val errors = mutableListOf<String>()
@@ -130,13 +147,14 @@ fun CloudStreamRepositoryScreen() {
     var query by remember { mutableStateOf("") }
     var loaded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     fun refresh() {
         scope.launch {
             loading = true
             errors = emptyList()
             try {
-                val result = loadCloudStreamPlugins()
+                val result = loadCloudStreamPlugins(context)
                 plugins = result.first
                 errors = result.second
             } catch (e: Exception) {
