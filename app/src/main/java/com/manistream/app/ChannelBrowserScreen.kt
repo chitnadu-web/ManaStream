@@ -133,16 +133,9 @@ fun ChannelBrowserScreen() {
             ChannelPlayer(
                 streamUrl = selected!!.streamUrl,
                 modifier = Modifier.fillMaxSize(),
-                fullScreen = true
+                fullScreen = true,
+                onFullScreen = { setFullScreen(false) }
             )
-            Surface(
-                color = Color(0xCC101820),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.align(Alignment.TopStart).padding(16.dp).clickable { setFullScreen(false) }
-            ) {
-                Text("✕  Exit full screen", color = Color.White, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
-            }
             Text(selected!!.name, color = Color.White, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.TopEnd).padding(22.dp))
         }
@@ -282,16 +275,32 @@ private fun ChannelPlayer(
     }
     DisposableEffect(player) { onDispose { player.release() } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            factory = { ctx -> PlayerView(ctx).apply {
-                this.player = player
-                useController = true
-                controllerAutoShow = true
-                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            } },
-            update = { it.player = player }
-        )
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx -> PlayerView(ctx).apply {
+                    this.player = player
+                    useController = true
+                    controllerAutoShow = true
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                } },
+                update = { it.player = player }
+            )
+            if (onFullScreen != null) {
+                Surface(
+                    color = Color(0xCC101820),
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).clickable { onFullScreen() }
+                ) {
+                    Text(
+                        if (fullScreen) "⛶  EXIT FULL SCREEN" else "⛶  FULL SCREEN",
+                        color = Aqua,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
         playbackError?.let {
             Text("Playback failed: $it. This stream may be offline or unsupported.", color = Color(0xFFFF9B75), style = MaterialTheme.typography.labelSmall)
         }
