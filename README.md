@@ -25,3 +25,5 @@ See [ONLINE_BUILD_GUIDE.md](ONLINE_BUILD_GUIDE.md) for GitHub Actions instructio
 The official [CloudStream Android application](https://github.com/recloudstream/cloudstream) is licensed under GPL-3.0. Its `.cs3` loader is coupled to CloudStream's Android application and plugin API; this app currently has no embedded runtime. Any runtime integration must pin and preserve the upstream license/notices, provide the corresponding source and modifications as required by GPL-3.0, and be validated against compatible provider packages. The current checksum-verifier tests do not validate Android runtime loading.
 
 The Supabase plugin catalogue is an administrator approval gate, not a sandbox. Only reviewed and enabled records are presented to viewers. A SHA-256 match verifies that downloaded bytes match the approved record; it does not prove that the code is safe or that its streams are authorised. Do not enable providers without reviewing their provenance, compatibility, license and content rights.
+
+See the [CloudStream compatibility report](docs/cloudstream-compatibility.md) for the upstream runtime/API findings and the selected in-app integration architecture.
