@@ -66,27 +66,36 @@ private suspend fun fetchPlaylist(source: PlaylistSource): List<TvChannel> = wit
     } finally { connection?.disconnect() }
 }
 
-private suspend fun loadAllChannels(context: android.content.Context): Pair<List<TvChannel>, List<String>> {
-    val sources = mutableListOf(PlaylistSource("Telugu playlist", TELUGU_PLAYLIST_URL))
-    val raw = context.getSharedPreferences("akashavani_sources", android.content.Context.MODE_PRIVATE).getString("sources", null)
-    if (!raw.isNullOrBlank()) {
-        try {
-            val array = org.json.JSONArray(raw)
-            for (i in 0 until array.length()) {
-                val item = array.getJSONObject(i)
-                if (item.optString("type") == "M3U / M3U8") {
-                    val url = item.optString("url").trim()
-                    if (url.startsWith("https://", true)) sources.add(PlaylistSource(item.optString("name").ifBlank { "Custom playlist" }, url))
-                }
-            }
-        } catch (_: Exception) { }
+private suspend fun loadAllChannels(context: android.content.Context): Pair<List<TvChannel>, List<String>> = withContext(Dispatchers.IO) {
+    val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type,category&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
+    val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 12000
+        readTimeout = 20000
+        setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+        setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}")
+        setRequestProperty("Accept", "application/json")
     }
-    val all = mutableListOf<TvChannel>(); val errors = mutableListOf<String>()
+    val sources = try {
+        val code = connection.responseCode
+        if (code !in 200..299) throw IllegalStateException("Backend returned HTTP $code")
+        val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        (0 until array.length()).mapNotNull { i ->
+            val item = array.getJSONObject(i)
+            val url = item.optString("url").trim()
+            if (!url.startsWith("https://", true)) null
+            else PlaylistSource(item.optString("name").ifBlank { "Playlist" }, url)
+        }
+    } finally { connection.disconnect() }
+
+    if (sources.isEmpty()) return@withContext emptyList<TvChannel>() to listOf("No enabled M3U playlists are configured in your Akashavani admin dashboard.")
+    val all = mutableListOf<TvChannel>()
+    val errors = mutableListOf<String>()
     for (source in sources.distinctBy { it.url }) {
         try { all += fetchPlaylist(source) }
         catch (e: Exception) { errors += source.name + ": " + (e.message ?: "could not load") }
     }
-    return all.distinctBy { it.name + "|" + it.streamUrl } to errors
+    all.distinctBy { it.name + "|" + it.streamUrl } to errors
 }
 @Composable
 fun ChannelBrowserScreen() {
