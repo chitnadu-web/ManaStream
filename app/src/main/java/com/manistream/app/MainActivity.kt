@@ -3,6 +3,7 @@ package com.manistream.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -36,7 +37,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AkashavaniApp() {
     var selected by remember { mutableStateOf("Home") }
-    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "My List", "Extensions")
+    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "My List", "Sources", "Extensions")
     MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, background = Night, surface = SurfaceDark)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
             if (maxWidth < 700.dp) {
@@ -96,6 +97,7 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
         "Series" -> BackendMediaScreen("SERIES")
         "Sports" -> BackendMediaScreen("SPORTS")
         "My List" -> DetailScreen("My List", "Your saved channels, films and series will appear here.", listOf("Favourites", "Watch history"))
+        "Sources" -> SourceManagerScreen()
         "Extensions" -> CloudStreamRepositoryScreen()
         else -> DetailScreen(selected, "Your content will appear here when supported sources are connected.", emptyList())
     }
@@ -104,7 +106,8 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
 @Composable
 private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit) {
     var backendItems by remember { mutableStateOf<List<BackendMedia>>(emptyList()) }
-    LaunchedEffect(Unit) { try { backendItems = loadBackendMedia() } catch (_: Exception) { backendItems = emptyList() } }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { try { backendItems = loadBackendMedia(context) } catch (_: Exception) { backendItems = emptyList() } }
     LazyColumn(modifier.padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
