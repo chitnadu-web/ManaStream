@@ -33,6 +33,16 @@ internal data class BackendMedia(
 
 private data class BackendPlaylist(val name: String, val url: String)
 
+private fun classifyPlaylistEntry(group: String, title: String, metadata: String): String {
+    val haystack = "$group $title $metadata".lowercase()
+    return when {
+        Regex("""\\b(sports?|cricket|football|soccer|tennis|live events?)\\b""").containsMatchIn(haystack) -> "SPORTS"
+        Regex("""\\b(series|web series|tv show|season|episode|s\\d{1,2}e\\d{1,2})\\b""").containsMatchIn(haystack) -> "SERIES"
+        Regex("""\\b(movies?|films?|vod|cinema)\\b""").containsMatchIn(haystack) -> "MOVIE"
+        else -> "LIVE_TV"
+    }
+}
+
 private suspend fun fetchEnabledPlaylists(context: Context): List<BackendPlaylist> = withContext(Dispatchers.IO) {
     val collected = mutableListOf<BackendPlaylist>()
     try {
@@ -91,6 +101,7 @@ internal suspend fun loadBackendMedia(context: Context): List<BackendMedia> = wi
             var group = playlist.name
             var logo = ""
             var language = ""
+            var metadata = ""
             for (raw in lines) {
                 val line = raw.trim()
                 if (line.startsWith("#EXTINF", true)) {
@@ -98,19 +109,16 @@ internal suspend fun loadBackendMedia(context: Context): List<BackendMedia> = wi
                     group = Regex("""group-title="([^"]*)"""", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1) ?: playlist.name
                     logo = Regex("""tvg-logo="([^"]*)"""", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1).orEmpty()
                     language = Regex("""tvg-language="([^"]*)"""", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1).orEmpty()
+                    metadata = line
                 } else if (title.isNotBlank() && line.isNotBlank() && !line.startsWith("#")) {
                     if (line.startsWith("https://", true) || line.startsWith("http://", true)) {
-                        val kind = when {
-                            group.contains("sport", true) -> "SPORTS"
-                            group.contains("series", true) || group.contains("tv show", true) || group.contains("episode", true) -> "SERIES"
-                            group.contains("movie", true) || group.contains("film", true) || group.contains("vod", true) -> "MOVIE"
-                            else -> "LIVE_TV"
-                        }
+                        val kind = classifyPlaylistEntry(group, title, metadata)
                         result += BackendMedia(title, line, group, logo, language, playlist.name, kind)
                     }
                     title = ""
                     logo = ""
                     language = ""
+                    metadata = ""
                 }
             }
         } catch (_: Exception) {
@@ -135,7 +143,7 @@ fun BackendMediaScreen(kind: String) {
         error = null
         try {
             items = loadBackendMedia(context).filter { it.kind == kind }
-            if (items.isEmpty()) error = "No $kind entries were found in your enabled M3U playlists. Check group-title values and source settings in the admin dashboard."
+            if (items.isEmpty()) error = "No matching videos were found. Entries must identify their content type in group-title or EXTINF metadata."
         } catch (e: Exception) {
             error = e.message ?: "Unable to load backend content"
         } finally { loading = false }
@@ -149,7 +157,7 @@ fun BackendMediaScreen(kind: String) {
             Column {
                 Text(kind.replace("_", " "), color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Text(if (selected == null) "Browse your library" else selected!!.title, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                Text("${items.size} items from your enabled playlists", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("${items.size} titles", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
                 Text(if (loading) "Loading…" else "Refresh", color = Aqua)
