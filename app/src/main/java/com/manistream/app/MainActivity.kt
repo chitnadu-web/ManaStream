@@ -144,17 +144,6 @@ private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit
         item { ContentRow("Popular in Indian cinema", listOf("TELUGU CINEMA", "HINDI HITS", "TAMIL FILMS", "MALAYALAM"), Color(0xFFFF9B75), "MOVIES", navigate) }
         item { ContentRow("Series to explore", listOf("DRAMA", "THRILLER", "COMEDY", "DOCUMENTARY"), Color(0xFFB69CFF), "SERIES", navigate) }
         item { ContentRow("Sports centre", listOf("CRICKET", "FOOTBALL", "TENNIS", "HIGHLIGHTS"), Gold, "SPORTS", navigate) }
-        item {
-            Surface(color = SurfaceDark, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { navigate("Sources") }) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Manage your sources", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Add or refresh compatible sources in one place.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text("SOURCES  ›", color = Aqua, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
     }
 }
 
