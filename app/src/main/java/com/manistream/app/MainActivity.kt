@@ -92,9 +92,9 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
     when (selected) {
         "Home" -> HomeScreen(modifier, navigate)
         "Live TV" -> ChannelBrowserScreen()
-        "Movies" -> DetailScreen("Movies", "Discover films from your enabled sources.", listOf("Telugu", "Hindi", "Tamil", "Malayalam", "Kannada", "English"))
-        "Series" -> DetailScreen("Series", "Explore series and episodic collections.", listOf("Telugu", "Hindi", "Tamil", "English", "Originals"))
-        "Sports" -> DetailScreen("Sports", "Find authorised live sports streams and event listings.", listOf("Cricket", "Football", "Tennis", "Motorsport", "Highlights"))
+        "Movies" -> BackendMediaScreen("MOVIE")
+        "Series" -> BackendMediaScreen("SERIES")
+        "Sports" -> BackendMediaScreen("SPORTS")
         "My List" -> DetailScreen("My List", "Your saved channels, films and series will appear here.", listOf("Favourites", "Watch history"))
         else -> DetailScreen(selected, "Your content will appear here when supported sources are connected.", emptyList())
     }
