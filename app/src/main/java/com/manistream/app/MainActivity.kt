@@ -19,12 +19,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-val Night = Color(0xFF080D16)
-val SurfaceDark = Color(0xFF141E2C)
-val SurfaceRaised = Color(0xFF1D2B3D)
-val Aqua = Color(0xFF52D6C5)
-val Gold = Color(0xFFFFC66D)
-val Muted = Color(0xFF9EACBD)
+val Night = Color(0xFF080808)
+val SurfaceDark = Color(0xFF181818)
+val SurfaceRaised = Color(0xFF292929)
+val Aqua = Color(0xFFE50914)
+val Gold = Color(0xFFFFB000)
+val Muted = Color(0xFFB3B3B3)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,7 +49,7 @@ fun AkashavaniApp() {
                 }
             } else {
                 Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.width(204.dp).fillMaxHeight().background(Color(0xFF0D1521)).padding(20.dp)) {
+                    Column(Modifier.width(204.dp).fillMaxHeight().background(Color(0xFF090909)).padding(20.dp)) {
                         BrandHeader()
                         Spacer(Modifier.height(34.dp))
                         tabs.forEach { tab ->
@@ -107,18 +107,18 @@ private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("GOOD ENTERTAINMENT STARTS HERE", color = Muted, style = MaterialTheme.typography.labelMedium)
-                    Text("Discover", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineLarge)
+                    Text("GOOD EVENING", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("What would you like to watch?", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineLarge)
                 }
                 Text("⌕     ◉", color = Color.White, style = MaterialTheme.typography.titleLarge)
             }
         }
         item {
-            Box(Modifier.fillMaxWidth().height(250.dp).background(Brush.linearGradient(listOf(Color(0xFF225A64), Color(0xFF292947), Color(0xFF101827))), RoundedCornerShape(22.dp)).padding(24.dp)) {
+            Box(Modifier.fillMaxWidth().height(250.dp).background(Brush.linearGradient(listOf(Color(0xFF551015), Color(0xFF211214), Color(0xFF090909))), RoundedCornerShape(10.dp)).padding(26.dp)) {
                 Box(Modifier.align(Alignment.CenterEnd).size(210.dp).background(Brush.radialGradient(listOf(Color(0xFF58D6C5).copy(alpha = 0.5f), Color.Transparent)), RoundedCornerShape(110.dp)))
                 Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("AKASHAVANI FEATURED", color = Aqua, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium)
-                    Text("Stories worth staying in for.", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineMedium)
+                    Text("AKASHAVANI ORIGINAL", color = Aqua, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium)
+                    Text("Your next favourite story starts here.", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineMedium)
                     Text("Live television, movies, series and sports — together in one place.", color = Color(0xFFD7E1EB), style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = { navigate("Movies") }, colors = ButtonDefaults.buttonColors(containerColor = Aqua), shape = RoundedCornerShape(10.dp)) {
@@ -132,7 +132,7 @@ private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("Your entertainment", "Browse all")
+                SectionHeading("Explore Akashavani", "Browse all")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CategoryTile("LIVE TV", "Channels & guide", Aqua, Modifier.weight(1f)) { navigate("Live TV") }
                     CategoryTile("MOVIES", "Films & cinema", Color(0xFFFF9B75), Modifier.weight(1f)) { navigate("Movies") }
@@ -169,7 +169,7 @@ private fun SectionHeading(title: String, action: String) {
 
 @Composable
 private fun CategoryTile(title: String, subtitle: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.height(112.dp).background(Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), SurfaceDark)), RoundedCornerShape(14.dp)).clickable { onClick() }.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier.height(112.dp).background(Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), SurfaceDark)), RoundedCornerShape(8.dp)).clickable { onClick() }.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Box(Modifier.width(32.dp).height(4.dp).background(accent, RoundedCornerShape(4.dp)))
         Column {
             Text(title, color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge)
@@ -184,7 +184,7 @@ private fun ContentRow(title: String, items: List<String>, accent: Color, tag: S
         SectionHeading(title, "See all")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items.forEachIndexed { index, name ->
-                Box(Modifier.width(164.dp).height(138.dp).background(Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), Color(0xFF182336), Color(0xFF0D1420))), RoundedCornerShape(14.dp)).clickable { navigate(when(tag) { "LIVE" -> "Live TV"; "MOVIES" -> "Movies"; "SERIES" -> "Series"; else -> "Sports" }) }.padding(13.dp)) {
+                Box(Modifier.width(180.dp).height(150.dp).background(Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), Color(0xFF262626), Color(0xFF101010))), RoundedCornerShape(14.dp)).clickable { navigate(when(tag) { "LIVE" -> "Live TV"; "MOVIES" -> "Movies"; "SERIES" -> "Series"; else -> "Sports" }) }.padding(13.dp)) {
                     Text(tag, color = accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.TopStart))
                     Text(if (index == 0) "✦" else "◈", color = Color.White.copy(alpha = 0.16f), fontWeight = FontWeight.Black, style = MaterialTheme.typography.displayMedium, modifier = Modifier.align(Alignment.CenterEnd))
                     Column(Modifier.align(Alignment.BottomStart)) {
