@@ -167,11 +167,11 @@ fun BackendMediaScreen(kind: String) {
                 Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable { selected = media }) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(media.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(listOf(media.group, media.language, media.source).filter { it.isNotBlank() }.joinToString(" • "), color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Text(listOf(media.group, media.language).filter { it.isNotBlank() }.joinToString(" • "), color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         }
-        Text("Content is loaded from the playlists configured in your private admin dashboard.", color = Muted, style = MaterialTheme.typography.labelSmall)
+        
     }
 }
