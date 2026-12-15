@@ -96,6 +96,30 @@ fun SourceManagerScreen() {
         Spacer(Modifier.height(16.dp))
         RemoteSourceSection()
         Spacer(Modifier.height(16.dp))
+        Text("CloudStream repositories (discovery only)", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        Text("These manifests describe CloudStream plugins. Akashavani does not execute CloudStream plugin binaries; compatible integrations must be reviewed and ported separately.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            cloudStreamCatalog.forEach { repo ->
+                Surface(color = SurfaceDark, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(repo.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(if (repo.name.startsWith("King")) "XtreamIPTV • requires your own account" else "CloudStream manifest • metadata only", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(onClick = {
+                            checking = repo.url
+                            coroutineScope.launch {
+                                val result = checkSource(repo)
+                                notice = "${repo.name}: $result"
+                                checking = null
+                            }
+                        }, enabled = checking != repo.url) { Text(if (checking == repo.url) "Checking…" else "Check") }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
         Surface(color = SurfaceDark, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Add a source", color = Color.White, fontWeight = FontWeight.Bold)
@@ -162,28 +186,6 @@ fun SourceManagerScreen() {
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text("CloudStream repositories (discovery only)", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-        Text("These manifests describe CloudStream plugins. Akashavani does not execute CloudStream plugin binaries; compatible integrations must be reviewed and ported separately.", color = Muted, style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            cloudStreamCatalog.forEach { repo ->
-                Surface(color = SurfaceDark, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(repo.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text(if (repo.name.startsWith("King")) "XtreamIPTV • requires your own account" else "CloudStream manifest • metadata only", color = Muted, style = MaterialTheme.typography.labelSmall)
-                        }
-                        TextButton(onClick = {
-                            checking = repo.url
-                            coroutineScope.launch {
-                                val result = checkSource(repo)
-                                notice = "${repo.name}: $result"
-                                checking = null
-                            }
-                        }, enabled = checking != repo.url) { Text(if (checking == repo.url) "Checking…" else "Check") }
-                    }
-                }
-            }
-        }
+
     }
 }
