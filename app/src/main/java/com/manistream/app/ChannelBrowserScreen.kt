@@ -272,7 +272,7 @@ private fun ChannelList(
 }
 
 @Composable
-private fun ChannelPlayer(
+fun ChannelPlayer(
     streamUrl: String,
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false,
