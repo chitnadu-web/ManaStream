@@ -1,5 +1,7 @@
 package com.manistream.app
 
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -31,7 +33,20 @@ internal data class BackendMedia(
 
 private data class BackendPlaylist(val name: String, val url: String)
 
-private suspend fun fetchEnabledPlaylists(): List<BackendPlaylist> = withContext(Dispatchers.IO) {
+private suspend fun fetchEnabledPlaylists(context: Context): List<BackendPlaylist> = withContext(Dispatchers.IO) {
+    val collected = mutableListOf<BackendPlaylist>()
+    try {
+        val raw = context.getSharedPreferences("akashavani_sources", Context.MODE_PRIVATE).getString("sources", null)
+        val saved = org.json.JSONArray(raw ?: "[]")
+        for (i in 0 until saved.length()) {
+            val row = saved.optJSONObject(i) ?: continue
+            if (row.optString("type") == "M3U / M3U8") {
+                val url = row.optString("url").trim()
+                if (url.startsWith("https://", true) || url.startsWith("http://", true))
+                    collected += BackendPlaylist(row.optString("name").ifBlank { "Local playlist" }, url)
+            }
+        }
+    } catch (_: Exception) { }
     val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
     val connection = (endpoint.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
@@ -45,17 +60,20 @@ private suspend fun fetchEnabledPlaylists(): List<BackendPlaylist> = withContext
         val status = connection.responseCode
         if (status !in 200..299) throw IllegalStateException("Backend returned HTTP $status")
         val rows = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-        (0 until rows.length()).mapNotNull { index ->
+        collected += (0 until rows.length()).mapNotNull { index ->
             val row = rows.getJSONObject(index)
             val url = row.optString("url").trim()
             if (!url.startsWith("https://", true)) null
             else BackendPlaylist(row.optString("name").ifBlank { "Playlist" }, url)
         }
+    } catch (_: Exception) {
+        // Keep locally saved playlists usable if the remote catalogue is unavailable.
     } finally { connection.disconnect() }
+    collected.distinctBy { it.url }
 }
 
-internal suspend fun loadBackendMedia(): List<BackendMedia> = withContext(Dispatchers.IO) {
-    val playlists = fetchEnabledPlaylists()
+internal suspend fun loadBackendMedia(context: Context): List<BackendMedia> = withContext(Dispatchers.IO) {
+    val playlists = fetchEnabledPlaylists(context)
     val result = mutableListOf<BackendMedia>()
     for (playlist in playlists) {
         var connection: HttpURLConnection? = null
@@ -110,12 +128,13 @@ fun BackendMediaScreen(kind: String) {
     var error by remember(kind) { mutableStateOf<String?>(null) }
     var query by remember(kind) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     suspend fun refresh() {
         loading = true
         error = null
         try {
-            items = loadBackendMedia().filter { it.kind == kind }
+            items = loadBackendMedia(context).filter { it.kind == kind }
             if (items.isEmpty()) error = "No $kind entries were found in your enabled M3U playlists. Check group-title values and source settings in the admin dashboard."
         } catch (e: Exception) {
             error = e.message ?: "Unable to load backend content"
