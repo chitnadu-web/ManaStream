@@ -32,55 +32,62 @@ import java.net.URL
 
 private const val TELUGU_PLAYLIST_URL = "https://iptv-org.github.io/iptv/languages/tel.m3u"
 
-private data class TvChannel(
-    val name: String,
-    val streamUrl: String,
-    val logo: String = "",
-    val group: String = "Telugu"
-)
+private data class TvChannel(val name: String, val streamUrl: String, val logo: String = "", val group: String = "Telugu", val source: String = "Telugu playlist")
+private data class PlaylistSource(val name: String, val url: String)
 
-private suspend fun loadTeluguChannels(): List<TvChannel> = withContext(Dispatchers.IO) {
-    val connection = (URL(TELUGU_PLAYLIST_URL).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15000
-        readTimeout = 20000
-        instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "Akashavani/0.3")
-        setRequestProperty("Accept", "application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*")
-    }
+private suspend fun fetchPlaylist(source: PlaylistSource): List<TvChannel> = withContext(Dispatchers.IO) {
+    var connection: HttpURLConnection? = null
     try {
-        val code = connection.responseCode
-        if (code !in 200..299) throw IllegalStateException("Playlist server returned HTTP $code")
-        val lines = connection.inputStream.bufferedReader().use { it.readLines() }
-        if (lines.none { it.trim().startsWith("#EXTM3U", true) }) {
-            throw IllegalStateException("The URL did not return a valid M3U playlist")
+        connection = (URL(source.url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000; readTimeout = 20000; instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Akashavani/0.4")
+            setRequestProperty("Accept", "application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*")
         }
+        val code = connection.responseCode
+        if (code !in 200..299) throw IllegalStateException("HTTP $code")
+        val lines = connection.inputStream.bufferedReader().use { it.readLines() }
+        if (lines.none { it.trim().startsWith("#EXTM3U", true) }) throw IllegalStateException("Not a valid M3U playlist")
         val channels = mutableListOf<TvChannel>()
-        var pendingName: String? = null
-        var pendingLogo = ""
-        var pendingGroup = "Telugu"
+        var pendingName: String? = null; var pendingLogo = ""; var pendingGroup = source.name
         val logoRegex = Regex("""tvg-logo="([^"]*)"""", RegexOption.IGNORE_CASE)
         val groupRegex = Regex("""group-title="([^"]*)"""", RegexOption.IGNORE_CASE)
         for (line in lines) {
             val value = line.trim()
             if (value.startsWith("#EXTINF", true)) {
-                pendingName = value.substringAfterLast(',', "").trim().ifBlank { "Unnamed channel" }
+                pendingName = value.substringAfterLast(",", "").trim().ifBlank { "Unnamed channel" }
                 pendingLogo = logoRegex.find(value)?.groupValues?.getOrNull(1).orEmpty()
-                pendingGroup = groupRegex.find(value)?.groupValues?.getOrNull(1)?.ifBlank { "Telugu" } ?: "Telugu"
+                pendingGroup = groupRegex.find(value)?.groupValues?.getOrNull(1)?.ifBlank { source.name } ?: source.name
             } else if (pendingName != null && value.isNotEmpty() && !value.startsWith("#")) {
-                if (value.startsWith("https://", true) || value.startsWith("http://", true)) {
-                    channels.add(TvChannel(pendingName!!, value, pendingLogo, pendingGroup))
-                }
-                pendingName = null
-                pendingLogo = ""
-                pendingGroup = "Telugu"
+                if (value.startsWith("https://", true) || value.startsWith("http://", true)) channels.add(TvChannel(pendingName!!, value, pendingLogo, pendingGroup, source.name))
+                pendingName = null; pendingLogo = ""; pendingGroup = source.name
             }
         }
-        channels.distinctBy { it.name + "|" + it.streamUrl }
-    } finally {
-        connection.disconnect()
-    }
+        channels
+    } finally { connection?.disconnect() }
 }
 
+private suspend fun loadAllChannels(context: android.content.Context): Pair<List<TvChannel>, List<String>> {
+    val sources = mutableListOf(PlaylistSource("Telugu playlist", TELUGU_PLAYLIST_URL))
+    val raw = context.getSharedPreferences("akashavani_sources", android.content.Context.MODE_PRIVATE).getString("sources", null)
+    if (!raw.isNullOrBlank()) {
+        try {
+            val array = org.json.JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                if (item.optString("type") == "M3U / M3U8") {
+                    val url = item.optString("url").trim()
+                    if (url.startsWith("https://", true)) sources.add(PlaylistSource(item.optString("name").ifBlank { "Custom playlist" }, url))
+                }
+            }
+        } catch (_: Exception) { }
+    }
+    val all = mutableListOf<TvChannel>(); val errors = mutableListOf<String>()
+    for (source in sources.distinctBy { it.url }) {
+        try { all += fetchPlaylist(source) }
+        catch (e: Exception) { errors += source.name + ": " + (e.message ?: "could not load") }
+    }
+    return all.distinctBy { it.name + "|" + it.streamUrl } to errors
+}
 @Composable
 fun ChannelBrowserScreen() {
     var channels by remember { mutableStateOf<List<TvChannel>>(emptyList()) }
@@ -114,8 +121,11 @@ fun ChannelBrowserScreen() {
         loading = true
         error = null
         try {
-            channels = loadTeluguChannels()
-            if (channels.isEmpty()) error = "The playlist loaded, but no channel entries were found."
+            val result = loadAllChannels(context)
+            channels = result.first
+            val sourceErrors = result.second
+            if (channels.isEmpty()) error = if (sourceErrors.isEmpty()) "No channel entries were found." else sourceErrors.joinToString(" • ")
+            else if (sourceErrors.isNotEmpty()) error = "Some playlists could not load: " + sourceErrors.joinToString(" • ")
         } catch (e: Exception) {
             error = e.message ?: "Unable to load the Telugu playlist."
         } finally {
@@ -148,8 +158,8 @@ fun ChannelBrowserScreen() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("LIVE TELEVISION", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Text("Telugu channels", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                    Text("${channels.size} channels available", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Live TV channels", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                    Text("${channels.size} channels from your saved playlists", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
