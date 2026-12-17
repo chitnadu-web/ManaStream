@@ -1,4 +1,4 @@
-# ManaStream Android starter (v0.1.0)
+# Akashavani Android starter (v0.1.0)
 
 Independent Kotlin/Jetpack Compose Android app starter for Android mobile and Android TV launcher discovery.
 
@@ -7,7 +7,7 @@ Independent Kotlin/Jetpack Compose Android app starter for Android mobile and An
 - Android TV Leanback launcher category and mobile launcher entry point.
 - Media3 ExoPlayer and HLS dependencies.
 - Basic M3U parser for user-supplied playlists.
-- ManaStream-owned repository catalogue model with HTTPS and duplicate checks.
+- Akashavani-owned repository catalogue model with HTTPS and duplicate checks.
 - Media/source domain models.
 - GitHub Actions workflow to build a debug APK online without installing Android Studio locally.
 
