@@ -25,10 +25,7 @@ Kotlin/Jetpack Compose Android app for mobile and Android TV.
 See [ONLINE_BUILD_GUIDE.md](ONLINE_BUILD_GUIDE.md) for GitHub Actions instructions. For local builds, use JDK 17 and Android SDK 35, then run `./gradlew test` and `./gradlew assembleDebug`, or build the `app` debug variant in Android Studio.
 
 ## CloudStream integration and licensing
-The official [CloudStream Android application](https://github.com/recloudstream/cloudstream) is licensed under GPL-3.0. Akashavani includes the pinned CloudStream API library and its licence; corresponding source is available in the `vendor/cloudstream` submodule. Its `.cs3` loader remains coupled to CloudStream's Android application and is not included here. The current tests do not validate Android runtime loading.
+Akashavani is licensed under GPL-3.0 (see `LICENSE`). Its plugin loader and `Plugin` base class are adapted from [Hikari](https://github.com/codegeasse1/hikari) (GPL-3.0) and the official [CloudStream Android application](https://github.com/recloudstream/cloudstream) (GPL-3.0). The pinned CloudStream API library source is in the `vendor/cloudstream` submodule.
 
-The Supabase plugin catalogue is an administrator approval gate, not a sandbox. Only reviewed and enabled records are presented to viewers. A SHA-256 match verifies that downloaded bytes match the approved record; it does not prove that the code is safe or that its streams are authorised. Do not enable providers without reviewing their provenance, compatibility, license and content rights.
-
-The provider screen initializes the API registry only when no providers are registered. It does not load or execute packages. Repository enablement is not exposed to the viewer approval check, so a separate backend policy change is required before enforcing that gate for execution.
-
+CloudStream repositories are managed in the Supabase backend, not in the app. The Providers screen lists the backend catalogue; the app installs a provider's `.cs3` package as listed, loads it, and lets the user search, pick a stream and play it. The app does not verify checksums or provenance: review providers in the backend before enabling them. Not every plugin is guaranteed to work, because many depend on CloudStream application classes that are not provided here.
 See the [CloudStream compatibility report](docs/cloudstream-compatibility.md) for the pinned runtime/API findings, build investigation and proposed in-app integration architecture.

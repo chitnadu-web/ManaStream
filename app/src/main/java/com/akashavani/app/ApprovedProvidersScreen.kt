@@ -1,11 +1,13 @@
 package com.akashavani.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,11 +16,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,28 +34,68 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.PlayerView
 import com.akashavani.app.data.ApprovedPlugin
 import com.akashavani.app.data.ApprovedPluginCatalog
+import com.akashavani.app.data.CloudStreamPluginLoader
 import com.akashavani.app.data.CloudStreamRuntime
+import com.lagradost.cloudstream3.AnimeLoadResponse
+import com.lagradost.cloudstream3.Episode
+import com.lagradost.cloudstream3.LiveStreamLoadResponse
+import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.MovieLoadResponse
+import com.lagradost.cloudstream3.SearchResponse
+import com.lagradost.cloudstream3.TvSeriesLoadResponse
+import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private class PlayTarget(val title: String, val data: String)
 
 @Composable
 fun ApprovedProvidersScreen() {
-    var providers by remember { mutableStateOf<List<ApprovedPlugin>>(emptyList()) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var catalogue by remember { mutableStateOf<List<ApprovedPlugin>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val providerMessages = remember { mutableStateMapOf<String, String>() }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val messages = remember { mutableStateMapOf<String, String>() }
+    val providersByPlugin = remember { mutableStateMapOf<String, List<MainAPI>>() }
+    var browsing by remember { mutableStateOf<MainAPI?>(null) }
+
+    fun loadInstalled(plugin: ApprovedPlugin, reload: Boolean = false) {
+        scope.launch {
+            val file = ApprovedPluginCatalog.installedFile(context, plugin) ?: return@launch
+            try {
+                providersByPlugin[plugin.id] = withContext(Dispatchers.IO) {
+                    if (reload) CloudStreamPluginLoader.reload(context, file)
+                    else CloudStreamPluginLoader.providersFor(context, file)
+                }
+                messages[plugin.id] = ""
+            } catch (exception: Throwable) {
+                messages[plugin.id] = exception.message ?: "Provider failed to load."
+            }
+        }
+    }
 
     fun refresh() {
         scope.launch {
             loading = true
             error = null
             try {
-                providers = ApprovedPluginCatalog.fetch()
+                catalogue = ApprovedPluginCatalog.fetch()
+                catalogue.forEach { loadInstalled(it) }
             } catch (exception: Exception) {
-                error = exception.message ?: "Unable to load approved providers."
+                error = exception.message ?: "Unable to load providers."
             } finally {
                 loading = false
             }
@@ -66,6 +111,11 @@ fun ApprovedProvidersScreen() {
         }
     }
 
+    browsing?.let { api ->
+        ProviderBrowser(api) { browsing = null }
+        return
+    }
+
     Column(
         Modifier.fillMaxSize().background(Night).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -73,8 +123,8 @@ fun ApprovedProvidersScreen() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("PROVIDERS", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                Text("Approved catalogue", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                Text("${providers.size} reviewed providers", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Install and play", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                Text("${catalogue.size} providers available", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             OutlinedButton(onClick = { refresh() }, enabled = !loading) {
                 Text(if (loading) "Loading…" else "Refresh", color = Aqua)
@@ -82,11 +132,13 @@ fun ApprovedProvidersScreen() {
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
         error?.let { Text(it, color = Color(0xFFFF9B75), style = MaterialTheme.typography.bodySmall) }
-        if (!loading && error == null && providers.isEmpty()) {
-            Text("No reviewed and enabled providers are available.", color = Muted)
+        if (!loading && error == null && catalogue.isEmpty()) {
+            Text("No providers are available yet.", color = Muted)
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(providers, key = { it.id }) { provider ->
+            items(catalogue, key = { it.id }) { provider ->
+                val apis = providersByPlugin[provider.id]
+                val busy = messages[provider.id] == INSTALLING
                 Surface(color = SurfaceDark, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -98,36 +150,202 @@ fun ApprovedProvidersScreen() {
                             Text(provider.description, color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Text("${provider.language} • CloudStream API ${provider.apiVersion}", color = Muted, style = MaterialTheme.typography.labelSmall)
-                        Text("SHA-256: ${provider.sha256}", color = Muted, style = MaterialTheme.typography.labelSmall)
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    providerMessages[provider.id] = "Downloading and verifying…"
-                                    try {
-                                        ApprovedPluginCatalog.downloadAndVerify(context, provider)
-                                        providerMessages[provider.id] =
-                                            "Checksum and package manifest verified. Provider execution is not enabled in this build."
-                                    } catch (exception: Exception) {
-                                        providerMessages[provider.id] =
-                                            exception.message ?: "Provider download or verification failed."
+                        if (apis == null) {
+                            Button(
+                                enabled = !busy,
+                                onClick = {
+                                    scope.launch {
+                                        messages[provider.id] = INSTALLING
+                                        try {
+                                            ApprovedPluginCatalog.install(context, provider)
+                                            messages[provider.id] = ""
+                                            loadInstalled(provider, reload = true)
+                                        } catch (exception: Throwable) {
+                                            messages[provider.id] = exception.message ?: "Install failed."
+                                        }
                                     }
                                 }
-                            },
-                            enabled = providerMessages[provider.id] != "Downloading and verifying…"
-                        ) {
-                            Text(if (providerMessages[provider.id] == "Downloading and verifying…") "Verifying…" else "Download & verify")
+                            ) { Text(if (busy) "Installing…" else "Install") }
+                        } else {
+                            apis.forEach { api ->
+                                Button(onClick = { browsing = api }) { Text("Open ${api.name}") }
+                            }
+                            if (apis.isEmpty()) Text("Installed, but it registered no providers.", color = Muted, style = MaterialTheme.typography.labelSmall)
                         }
-                        providerMessages[provider.id]?.let {
-                            Text(it, color = if (it.startsWith("Checksum and package manifest verified")) Gold else Muted, style = MaterialTheme.typography.labelSmall)
+                        messages[provider.id]?.takeIf { it.isNotBlank() && it != INSTALLING }?.let {
+                            Text(it, color = Color(0xFFFF9B75), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
             }
         }
-        Text(
-            "Only reviewed and enabled records are shown. A matching checksum confirms package integrity, not provider authorship or safety.",
-            color = Muted,
-            style = MaterialTheme.typography.labelSmall
-        )
     }
+}
+
+private const val INSTALLING = "installing"
+
+@Composable
+private fun ProviderBrowser(api: MainAPI, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<SearchResponse>>(emptyList()) }
+    var detail by remember { mutableStateOf<LoadResponse?>(null) }
+    var target by remember { mutableStateOf<PlayTarget?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun run(block: suspend () -> Unit) {
+        scope.launch {
+            busy = true
+            error = null
+            try {
+                block()
+            } catch (exception: Throwable) {
+                error = exception.message ?: exception.javaClass.simpleName
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    target?.let { play ->
+        StreamChooser(api, play) { target = null }
+        return
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Night).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        OutlinedButton(onClick = { if (detail != null) detail = null else onBack() }) { Text("Back", color = Aqua) }
+        Text(api.name, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
+        error?.let { Text(it, color = Color(0xFFFF9B75), style = MaterialTheme.typography.bodySmall) }
+
+        val current = detail
+        if (current == null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.weight(1f))
+                Button(enabled = query.isNotBlank() && !busy, onClick = { run { results = api.search(query).orEmpty() } }) { Text("Go") }
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(results) { item ->
+                    Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable { run { detail = api.load(item.url) } }) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(item.name, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(item.type?.name.orEmpty(), color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(current.name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            current.plot?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 6) }
+            when (current) {
+                is MovieLoadResponse -> Button(onClick = { target = PlayTarget(current.name, current.dataUrl) }) { Text("Play") }
+                is LiveStreamLoadResponse -> Button(onClick = { target = PlayTarget(current.name, current.dataUrl) }) { Text("Play") }
+                is TvSeriesLoadResponse -> EpisodeList(current.episodes) { target = PlayTarget("${current.name} • ${it.name ?: "Episode"}", it.data) }
+                is AnimeLoadResponse -> EpisodeList(current.episodes.values.flatten()) { target = PlayTarget("${current.name} • ${it.name ?: "Episode"}", it.data) }
+                else -> Text("This content type is not supported yet.", color = Muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeList(episodes: List<Episode>, onPick: (Episode) -> Unit) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(episodes) { episode ->
+            val label = buildString {
+                episode.season?.let { append("S$it ") }
+                episode.episode?.let { append("E$it ") }
+                append(episode.name.orEmpty())
+            }.ifBlank { "Episode" }
+            Surface(color = SurfaceDark, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().clickable { onPick(episode) }) {
+                Text(label, color = Color.White, modifier = Modifier.padding(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
+    val links = remember(play) { mutableStateListOf<ExtractorLink>() }
+    var chosen by remember(play) { mutableStateOf<ExtractorLink?>(null) }
+    var searching by remember(play) { mutableStateOf(true) }
+    var error by remember(play) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(play) {
+        try {
+            withContext(Dispatchers.IO) {
+                api.loadLinks(play.data, false, { }, { link ->
+                    if (link.type == ExtractorLinkType.VIDEO || link.type == ExtractorLinkType.M3U8 || link.type == ExtractorLinkType.DASH) {
+                        links.add(link)
+                    }
+                })
+            }
+        } catch (exception: Throwable) {
+            error = exception.message ?: exception.javaClass.simpleName
+        } finally {
+            searching = false
+        }
+    }
+
+    chosen?.let { link ->
+        Column(Modifier.fillMaxSize().background(Night).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { chosen = null }) { Text("Back to streams", color = Aqua) }
+            LinkPlayer(link, Modifier.fillMaxWidth().weight(1f))
+        }
+        return
+    }
+
+    Column(Modifier.fillMaxSize().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(onClick = onBack) { Text("Back", color = Aqua) }
+        Text(play.title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (searching) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
+        error?.let { Text(it, color = Color(0xFFFF9B75), style = MaterialTheme.typography.bodySmall) }
+        if (!searching && links.isEmpty() && error == null) Text("No playable streams were found.", color = Muted)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(links.toList()) { link ->
+                Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable { chosen = link }) {
+                    Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(link.name.ifBlank { link.source }, color = Color.White, modifier = Modifier.weight(1f))
+                        Text(if (link.quality > 0) "${link.quality}p" else link.type.name, color = Aqua)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkPlayer(link: ExtractorLink, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val player = remember(link.url) {
+        val headers = HashMap(link.headers)
+        if (link.referer.isNotBlank()) headers["Referer"] = link.referer
+        val dataSource = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(headers)
+        val item = MediaItem.Builder().setUri(link.url).apply {
+            when (link.type) {
+                ExtractorLinkType.M3U8 -> setMimeType(MimeTypes.APPLICATION_M3U8)
+                ExtractorLinkType.DASH -> setMimeType(MimeTypes.APPLICATION_MPD)
+                else -> Unit
+            }
+        }.build()
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(dataSource))
+            .build().apply {
+                setMediaItem(item)
+                playWhenReady = true
+                prepare()
+            }
+    }
+    DisposableEffect(player) { onDispose { player.release() } }
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
+        update = { it.player = player }
+    )
 }

@@ -43,42 +43,35 @@ internal object ApprovedPluginCatalog {
         }
     }
 
-    suspend fun downloadAndVerify(context: Context, listedPlugin: ApprovedPlugin): File =
-        withContext(Dispatchers.IO) {
-            val pluginId = java.net.URLEncoder.encode(listedPlugin.id, Charsets.UTF_8.name())
-            val endpoint = tableUrl("select=$SELECT&id=eq.$pluginId&enabled=eq.true&reviewed=eq.true")
-            val connection = openSupabase(endpoint)
-            val approvedPlugin = try {
-                parsePlugins(JSONArray(readSuccessfulResponse(connection))).singleOrNull()
-                    ?: throw IllegalStateException("This provider is no longer approved. Refresh the catalogue.")
-            } finally {
-                connection.disconnect()
-            }
-
-            if (approvedPlugin != listedPlugin) {
-                throw IllegalStateException("This provider changed after the catalogue was loaded. Refresh before downloading.")
-            }
-
-            val directory = File(context.filesDir, "verified-cloudstream-plugins")
+    fun pluginDirectory(context: Context): File =
+        File(context.filesDir, "cloudstream-plugins").also { directory ->
             if (!directory.exists() && !directory.mkdirs()) {
-                throw IllegalStateException("Could not create the private provider storage directory.")
+                throw IllegalStateException("Could not create the provider storage directory.")
             }
+        }
 
-            val storageKey = sha256("${approvedPlugin.id}:${approvedPlugin.version}".toByteArray())
-            val destination = File(directory, "$storageKey.cs3")
+    // Catalogue rows are reviewed in the backend, so the app installs them as listed.
+    suspend fun install(context: Context, plugin: ApprovedPlugin): File =
+        withContext(Dispatchers.IO) {
+            val directory = pluginDirectory(context)
+            val destination = File(directory, "${sha256(plugin.id.toByteArray())}.cs3")
             val temporary = File.createTempFile("provider-", ".tmp", directory)
             try {
-                val downloadedDigest = downloadDigest(approvedPlugin.downloadUrl, temporary)
-                if (!matchesSha256Digest(downloadedDigest, approvedPlugin.sha256)) {
-                    throw SecurityException("Provider checksum verification failed; the package was discarded.")
-                }
+                downloadDigest(plugin.downloadUrl, temporary)
                 CloudStreamRuntime.inspectPackage(temporary)
+                if (destination.exists()) {
+                    destination.setWritable(true)
+                    destination.delete()
+                }
                 Os.rename(temporary.absolutePath, destination.absolutePath)
                 destination
             } finally {
                 if (temporary.exists()) temporary.delete()
             }
         }
+
+    fun installedFile(context: Context, plugin: ApprovedPlugin): File? =
+        File(pluginDirectory(context), "${sha256(plugin.id.toByteArray())}.cs3").takeIf { it.exists() }
 
     private fun tableUrl(query: String): URL =
         URL("${BuildConfig.SUPABASE_URL}/rest/v1/$TABLE?$query")
