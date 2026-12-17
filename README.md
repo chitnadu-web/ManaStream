@@ -9,6 +9,9 @@ Kotlin/Jetpack Compose Android app for mobile and Android TV.
 - M3U/M3U8 Live TV playlists and XMLTV now/next programme matching.
 - Supabase-managed source catalogues and a separate administrator dashboard.
 - A viewer catalogue of centrally reviewed CloudStream providers. `.cs3` packages are downloaded only from reviewed, enabled records and verified against their registered SHA-256 before being stored privately.
+- Repository and extension metadata browsers, plus local and backend-managed sources, are available from the navigation menu.
+- Akashavani-owned repository catalogue model with HTTPS and duplicate checks.
+- Media/source domain models.
 - GitHub Actions workflow to build a debug APK online without installing Android Studio locally.
 
 ## Not yet implemented
@@ -19,7 +22,7 @@ Kotlin/Jetpack Compose Android app for mobile and Android TV.
 - Signed release APK and device validation of Android behavior.
 
 ## Build
-See [ONLINE_BUILD_GUIDE.md](ONLINE_BUILD_GUIDE.md) for GitHub Actions instructions. For local builds, open this folder in Android Studio (JDK 17 recommended) and build the `app` debug variant.
+See [ONLINE_BUILD_GUIDE.md](ONLINE_BUILD_GUIDE.md) for GitHub Actions instructions. For local builds, use JDK 17 and Android SDK 35, then run `./gradlew test` and `./gradlew assembleDebug`, or build the `app` debug variant in Android Studio.
 
 ## CloudStream integration and licensing
 The official [CloudStream Android application](https://github.com/recloudstream/cloudstream) is licensed under GPL-3.0. Its `.cs3` loader is coupled to CloudStream's Android application and plugin API; this app currently has no embedded runtime. Any runtime integration must pin and preserve the upstream license/notices, provide the corresponding source and modifications as required by GPL-3.0, and be validated against compatible provider packages. The current checksum-verifier tests do not validate Android runtime loading.

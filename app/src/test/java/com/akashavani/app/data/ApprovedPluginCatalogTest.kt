@@ -1,4 +1,4 @@
-package com.manistream.app.data
+package com.akashavani.app.data
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

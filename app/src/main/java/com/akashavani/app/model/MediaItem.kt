@@ -1,4 +1,4 @@
-package com.manistream.app.model
+package com.akashavani.app.model
 
 enum class MediaKind { LIVE_TV, MOVIE, SPORTS }
 

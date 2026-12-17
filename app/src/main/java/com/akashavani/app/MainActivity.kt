@@ -1,4 +1,4 @@
-package com.manistream.app
+package com.akashavani.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AkashavaniApp() {
     var selected by remember { mutableStateOf("Home") }
-    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "Providers", "My List")
+    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "Providers", "Repositories", "Extensions", "Sources", "My List")
     MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, background = Night, surface = SurfaceDark)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
             if (maxWidth < 700.dp) {
@@ -53,12 +54,13 @@ fun AkashavaniApp() {
                     Column(Modifier.width(204.dp).fillMaxHeight().background(Color(0xFF090909)).padding(20.dp)) {
                         BrandHeader()
                         Spacer(Modifier.height(34.dp))
-                        tabs.forEach { tab ->
-                            Surface(color = if (selected == tab) SurfaceRaised else Color.Transparent, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { selected = tab }) {
-                                Text(tab, color = if (selected == tab) Aqua else Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), fontWeight = FontWeight.SemiBold)
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            tabs.forEach { tab ->
+                                Surface(color = if (selected == tab) SurfaceRaised else Color.Transparent, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { selected = tab }) {
+                                    Text(tab, color = if (selected == tab) Aqua else Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
-                        Spacer(Modifier.weight(1f))
                         Text("AKASHAVANI  •  BETA", color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
                     MainPanel(selected, Modifier.weight(1f).fillMaxHeight()) { selected = it }
@@ -97,6 +99,9 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
         "Series" -> BackendMediaScreen("SERIES")
         "Sports" -> BackendMediaScreen("SPORTS")
         "Providers" -> ApprovedProvidersScreen()
+        "Repositories" -> CloudStreamRepositoryScreen()
+        "Extensions" -> ExtensionsScreen()
+        "Sources" -> SourceManagerScreen()
         "My List" -> DetailScreen("My List", "Your saved channels, films and series will appear here.", listOf("Favourites", "Watch history"))
         else -> DetailScreen(selected, "Your content will appear here when supported sources are connected.", emptyList())
     }

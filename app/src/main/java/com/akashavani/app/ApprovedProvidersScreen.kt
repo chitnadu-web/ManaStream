@@ -1,4 +1,4 @@
-package com.manistream.app
+package com.akashavani.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,8 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.manistream.app.data.ApprovedPlugin
-import com.manistream.app.data.ApprovedPluginCatalog
+import com.akashavani.app.data.ApprovedPlugin
+import com.akashavani.app.data.ApprovedPluginCatalog
 import kotlinx.coroutines.launch
 
 @Composable

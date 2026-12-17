@@ -1,6 +1,7 @@
 # Akashavani admin
 
 Static admin UI: open `admin/index.html` locally or deploy the `admin/` folder to a static host (for example GitHub Pages or Render Static Site).
+Run the approval-control tests with `node --test admin/admin.test.cjs`.
 
 ## Supabase setup
 
@@ -31,13 +32,16 @@ The CloudStream plugin section stores centrally approved plugin-version metadata
 - plugin version and CloudStream API version
 - HTTPS `.cs3` download URL
 - SHA-256 checksum
+- repository link and licence/notice details
 - reviewed and enabled flags
 
 New plugin rows are disabled and unreviewed. Public/authenticated clients can read only rows where both `enabled` and `reviewed` are true. Only users with the server-controlled `app_metadata.role = admin` claim can manage rows.
 
 The dashboard validates HTTPS URLs and SHA-256 values (64 hexadecimal characters, optionally prefixed with `sha256-`) before registration. The checksum must be calculated from the exact binary at the supplied download URL. Re-check it whenever a binary changes.
 
-**Important:** repository metadata is not plugin approval. The Android app's CloudStream integration verifies approved `.cs3` packages and loads them through the integrated CloudStream runtime; plugin code executes in-process and is not sandboxed. Do not enable plugins unless their provenance, licence, compatibility and stream rights have been reviewed. Real-provider runtime and playback acceptance still require device/emulator testing.
+Register an approval repository before registering a plugin. To approve a legacy plugin missing repository or licence details, select its repository and enter its licence and HTTPS notice URL in the registration form, then use that plugin's approval button. Repository enable/disable controls appear only after migration 005 is separately approved and applied.
+
+**Important:** repository metadata is not plugin approval. The Android app downloads and verifies approved `.cs3` packages but does not load or execute them. The pinned CloudStream source is not an integrated runtime. Do not enable plugins unless their provenance, licence, compatibility and stream rights have been reviewed.
 
 ## Security
 
@@ -51,4 +55,4 @@ The dashboard validates HTTPS URLs and SHA-256 values (64 hexadecimal characters
 
 ## App behaviour
 
-The Android app fetches enabled M3U/EPG source entries and matches XMLTV now/next programmes to playlist channel IDs. The provider catalogue reads reviewed+enabled plugin records, rechecks approval and SHA-256 before loading through the CloudStream runtime. The legacy Android repository browser still reads repository entries from `source_catalog`; replacing that path with the admin-only repository catalogue remains pending.
+The Android app fetches enabled M3U/EPG source entries and matches XMLTV now/next programmes to playlist channel IDs. The provider catalogue reads reviewed+enabled plugin records and rechecks approval and SHA-256 before storing a package privately. The Android repository browser reads enabled repository entries from `source_catalog`, as well as local saved sources. The admin-only repository catalogue is separate: its enable/disable setting does not control this legacy viewer discovery path.

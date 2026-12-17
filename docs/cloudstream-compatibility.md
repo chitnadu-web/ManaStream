@@ -24,7 +24,7 @@ Reviewed upstream `recloudstream/cloudstream` at commit
 
 | Area | Akashavani | Reviewed CloudStream revision | Consequence |
 |---|---|---|---|
-| Android app | One `:app` application; Compose `MainActivity`; app ID `com.manistream.app` | Runtime is inside CloudStream's Android `:app`; separate `:library` and `:shared` modules | Keep Akashavani's application and launcher; the runtime must be integrated into the same APK. The library artifact alone is insufficient. |
+| Android app | One `:app` application; Compose `MainActivity`; app ID `com.akashavani.app` | Runtime is inside CloudStream's Android `:app`; separate `:library` and `:shared` modules | Keep Akashavani's application and launcher; the runtime must be integrated into the same APK. The library artifact alone is insufficient. |
 | Toolchain | AGP 8.7.3, Kotlin 2.0.21, compile/target SDK 35, Java 17 | AGP 9.5.3, Kotlin 2.4.0, compile SDK 37, target SDK 36, Java 17 toolchain | Gradle/plugin/Kotlin/Compose/SDK upgrades and dependency alignment are needed or a compatible upstream revision must be pinned. |
 | Player | Media3 1.5.1; Live TV creates Akashavani-owned ExoPlayer instances | Media3 1.9.3 and CloudStream-specific playback and link handling | Adapt extracted links, headers, subtitles and interceptors into Akashavani's Media3 path; do not launch CloudStream's player/activity. A single shared player is still a separate implementation task. |
 | Network/security | Cleartext traffic disabled; Supabase anon catalogue and admin RLS | CloudStream app manifest permits cleartext and includes broader app permissions | Do not copy upstream manifest permissions wholesale. Keep admin-approved sources, HTTPS enforcement and hash verification; assess individual provider requirements. |

@@ -1,4 +1,4 @@
-package com.manistream.app
+package com.akashavani.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -57,8 +57,9 @@ private suspend fun getJsonText(url: String): String = withContext(Dispatchers.I
     } finally { connection.disconnect() }
 }
 
-private suspend fun getConfiguredCloudStreamRepos(context: Context): List<CsRepoSource> = withContext(Dispatchers.IO) {
+private suspend fun getConfiguredCloudStreamRepos(context: Context): Pair<List<CsRepoSource>, List<String>> = withContext(Dispatchers.IO) {
     val collected = mutableListOf<CsRepoSource>()
+    val errors = mutableListOf<String>()
     try {
         val raw = context.getSharedPreferences("akashavani_sources", Context.MODE_PRIVATE).getString("sources", null)
         val saved = JSONArray(raw ?: "[]")
@@ -69,7 +70,9 @@ private suspend fun getConfiguredCloudStreamRepos(context: Context): List<CsRepo
                 if (url.startsWith("https://", true)) collected += CsRepoSource(row.optString("name").ifBlank { "CloudStream repository" }, url)
             }
         }
-    } catch (_: Exception) { }
+    } catch (e: Exception) {
+        errors += "Saved repositories could not be read: ${e.message ?: "invalid saved data"}"
+    }
     val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url&enabled=eq.true&type=eq.CloudStream%20repository&order=name.asc")
     val connection = (endpoint.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
@@ -88,17 +91,18 @@ private suspend fun getConfiguredCloudStreamRepos(context: Context): List<CsRepo
             val url = row.optString("url").trim()
             if (url.startsWith("https://", true)) CsRepoSource(row.optString("name").ifBlank { "CloudStream repository" }, url) else null
         }
-    } catch (_: Exception) {
-        // Keep locally configured repositories available when the remote catalogue is offline.
+    } catch (e: Exception) {
+        errors += "Backend repository catalogue unavailable: ${e.message ?: "connection error"}"
     } finally { connection.disconnect() }
-    collected.distinctBy { it.manifestUrl }
+    collected.distinctBy { it.manifestUrl } to errors
 }
 
 private suspend fun loadCloudStreamPlugins(context: Context): Pair<List<CsPluginInfo>, List<String>> {
-    val repositories = getConfiguredCloudStreamRepos(context)
-    if (repositories.isEmpty()) return emptyList<CsPluginInfo>() to listOf("No enabled CloudStream repositories are configured in the Akashavani admin dashboard.")
+    val (repositories, sourceErrors) = getConfiguredCloudStreamRepos(context)
+    if (repositories.isEmpty()) return emptyList<CsPluginInfo>() to
+        (sourceErrors + "No enabled or locally saved CloudStream repositories are configured.")
     val plugins = mutableListOf<CsPluginInfo>()
-    val errors = mutableListOf<String>()
+    val errors = sourceErrors.toMutableList()
     for (source in repositories) {
         try {
             val manifest = JSONObject(getJsonText(source.manifestUrl))

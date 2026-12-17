@@ -1,4 +1,4 @@
-package com.manistream.app
+package com.akashavani.app
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn

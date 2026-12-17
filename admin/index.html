@@ -47,11 +47,24 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
 <div id="appmsg" class="notice">Only add sources you own or are authorised to use.</div>
 </div>
 <div class="panel"><div class="row"><h3>Configured sources</h3><span id="count" class="status">0 sources</span></div><div id="list"></div></div>
-<div class="panel">
+<div id="repositoryAdmin" class="panel hidden">
+  <h3>CloudStream approval repositories</h3>
+  <p class="small">These administrator-only records link reviewed plugins to their repository. Viewer discovery continues to use enabled CloudStream sources above. Repository enablement requires migration 005.</p>
+  <div class="grid">
+    <div><label>Name</label><input id="repoName"></div>
+    <div><label>Manifest URL (HTTPS)</label><input id="repoUrl" type="url"></div>
+    <div><label>Manifest version (positive integer)</label><input id="repoVersion" type="number" min="1" value="1"></div>
+    <div><label>Description</label><input id="repoDescription"></div>
+  </div>
+  <div class="actions"><button id="repoSave">Add repository</button><button id="repoReload" class="secondary">Refresh repositories</button></div>
+  <div id="repoMsg" class="notice">Adding a repository does not approve any plugins.</div>
+  <div id="repoList"></div>
+</div>
+<div id="pluginAdmin" class="panel hidden">
   <div class="row"><h3>CloudStream plugin approvals</h3><span id="pluginCount" class="status">0 approved</span></div>
   <p class="small">Register a plugin version only after reviewing its origin and compatibility. Enabling makes its metadata available to Akashavani clients; it does not itself install or execute the plugin.</p>
   <div class="grid">
-    <div><label>Repository name</label><input id="pluginRepo" placeholder="Repository label"></div>
+    <div><label>Approval repository</label><select id="pluginRepo"></select></div>
     <div><label>Plugin internal name</label><input id="pluginInternal" placeholder="Provider internal name"></div>
     <div><label>Display name</label><input id="pluginName" placeholder="Provider name"></div>
     <div><label>Language</label><input id="pluginLanguage" placeholder="Telugu / English"></div>
@@ -59,6 +72,8 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
     <div><label>CloudStream API version (integer)</label><input id="pluginApi" type="number" min="0" value="1"></div>
     <div><label>Plugin download URL (HTTPS)</label><input id="pluginUrl" type="url" placeholder="https://.../provider.cs3"></div>
     <div><label>SHA-256 (64 hex characters, optional sha256- prefix)</label><input id="pluginHash" placeholder="SHA-256 checksum"></div>
+    <div><label>Licence</label><input id="pluginLicense" placeholder="Licence identifier"></div>
+    <div><label>Licence or notice URL (HTTPS)</label><input id="pluginLicenseUrl" type="url" placeholder="https://..."></div>
   </div>
   <div style="margin-top:12px"><label>Description</label><input id="pluginDescription" placeholder="What this provider does"></div>
   <div class="actions"><button id="pluginSave">Register plugin version</button><button id="pluginReload" class="secondary">Refresh plugins</button></div>
@@ -73,16 +88,19 @@ const SUPABASE_URL='https://nwktssfkyqtxgqmthpwe.supabase.co';
 const SUPABASE_KEY='sb_publishable_5N8VegFrTnU5_BHBWXt7bQ_9EhIWvd9';
 const db=createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
+let isAdmin=false, repositories=[];
 function message(id,text){$(id).textContent=text}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function showSession(){
  const {data:{session}}=await db.auth.getSession();
- if(!session){$('auth').classList.remove('hidden');$('app').classList.add('hidden');return}
+ isAdmin=session?.user.app_metadata?.role==='admin';
+ $('repositoryAdmin').classList.toggle('hidden',!isAdmin);
+ $('pluginAdmin').classList.toggle('hidden',!isAdmin);
+ if(!session){repositories=[];$('auth').classList.remove('hidden');$('app').classList.add('hidden');return}
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  $('who').textContent=session.user.email||'Signed in';
- const role=session.user.app_metadata?.role;
- if(role!=='admin'){message('appmsg','Signed in, but this account is not an administrator yet. In Supabase SQL Editor, grant the admin role to this exact account using the setup SQL documented in admin/README.md.');$('save').disabled=true;await loadSources(true);return}
- $('save').disabled=false;await loadSources(false);await loadPlugins(false);
+ if(!isAdmin){message('appmsg','Signed in, but this account is not an administrator yet. In Supabase SQL Editor, grant the admin role to this exact account using the setup SQL documented in admin/README.md.');$('save').disabled=true;await loadSources(true);return}
+ $('save').disabled=false;await loadSources(false);await loadRepositories();await loadPlugins(false);
 }
 async function loadSources(readOnly){
  const {data,error}=await db.from('source_catalog').select('*').order('name');
@@ -106,9 +124,28 @@ $('save').onclick=async()=>{
 };
 async function toggleSource(id,enabled){const {error}=await db.from('source_catalog').update({enabled:!enabled,updated_at:new Date().toISOString()}).eq('id',id);message('appmsg',error?'Update failed: '+error.message:'Source status updated.');await loadSources(false)}
 async function deleteSource(id){if(!confirm('Delete this source?'))return;const {error}=await db.from('source_catalog').delete().eq('id',id);message('appmsg',error?'Delete failed: '+error.message:'Source deleted.');await loadSources(false)}
-$('reload').onclick=()=>loadSources(false);
+$('reload').onclick=()=>loadSources(!isAdmin);
 $('signin').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});message('authmsg',error?error.message:'Signed in.');if(!error)await showSession()};
 $('signup').onclick=async()=>{const {data,error}=await db.auth.signUp({email:$('email').value,password:$('password').value});message('authmsg',error?error.message:(data.session?'Account created.':'Account created. Check your email to confirm, then sign in.'))};
+async function loadRepositories(){
+ const {data,error}=await db.from('cloudstream_repository_catalog').select('*').order('name');
+ if(error){repositories=[];$('pluginRepo').innerHTML='';message('repoMsg','Could not load repositories: '+error.message);return}
+ repositories=data;
+ $('pluginRepo').innerHTML='<option value="">Select a repository</option>'+data.map(r=>`<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`).join('');
+ $('repoList').innerHTML=data.length?data.map(r=>`<div class="item"><div class="row"><strong>${escapeHtml(r.name)}</strong><span class="status">${r.enabled===undefined?'Migration 005 required':r.enabled?'Enabled':'Disabled'}</span></div><div class="small">${escapeHtml(r.manifest_url)}</div><div class="actions">${r.enabled===undefined?'':`<button class="secondary" data-repo-toggle="${escapeHtml(r.id)}" data-enabled="${r.enabled}">${r.enabled?'Disable':'Enable'}</button>`}</div></div>`).join(''):'<p>No approval repositories registered yet.</p>';
+ $('repoList').querySelectorAll('[data-repo-toggle]').forEach(b=>b.onclick=async()=>{
+  const {error}=await db.from('cloudstream_repository_catalog').update({enabled:b.dataset.enabled!=='true',updated_at:new Date().toISOString()}).eq('id',b.dataset.repoToggle);
+  message('repoMsg',error?'Repository update failed: '+error.message:'Repository status updated. Existing plugin approvals are unchanged.');await loadRepositories();
+ });
+}
+$('repoSave').onclick=async()=>{
+ const row={name:$('repoName').value.trim(),manifest_url:$('repoUrl').value.trim(),manifest_version:Number($('repoVersion').value),description:$('repoDescription').value.trim()};
+ if(!row.name||!row.manifest_url.startsWith('https://')||!Number.isInteger(row.manifest_version)||row.manifest_version<1){message('repoMsg','Enter a name, HTTPS manifest URL and positive integer version.');return}
+ const {error}=await db.from('cloudstream_repository_catalog').insert(row);
+ message('repoMsg',error?'Repository registration failed: '+error.message:'Repository registered. No plugins have been approved.');
+ if(!error){['repoName','repoUrl','repoDescription'].forEach(id=>$(id).value='');await loadRepositories()}
+};
+$('repoReload').onclick=loadRepositories;
 async function loadPlugins(readOnly){
  const {data,error}=await db.from('cloudstream_plugin_catalog').select('*').order('display_name');
  if(error){message('pluginMsg','Could not load plugin catalogue: '+error.message);return}
@@ -118,10 +155,19 @@ async function loadPlugins(readOnly){
   <div class="small">${escapeHtml(p.repository_name)} • ${escapeHtml(p.internal_name)} • ${escapeHtml(p.language)} • API ${p.api_version}</div>
   <div class="small">SHA-256: ${escapeHtml(p.sha256)}</div>
   <div class="small">${escapeHtml(p.download_url)}</div>
+  <div class="small">Licence: ${escapeHtml(p.license||'not supplied')} • ${escapeHtml(p.license_url||'no notice URL')}</div>
   <div class="actions">${readOnly?'':'<button class="secondary" data-approve="'+p.id+'" data-enabled="'+p.enabled+'" data-reviewed="'+p.reviewed+'">'+(p.enabled&&p.reviewed?'Disable':'Review & enable')+'</button><button class="danger" data-plugin-delete="'+p.id+'">Delete</button>'}</div></div>`).join(''):'<p>No plugins registered yet.</p>';
  $('pluginList').querySelectorAll('[data-approve]').forEach(b=>b.onclick=async()=>{
   const enable=!(b.dataset.enabled==='true'&&b.dataset.reviewed==='true');
-  const {error}=await db.from('cloudstream_plugin_catalog').update({enabled:enable,reviewed:enable,updated_at:new Date().toISOString()}).eq('id',b.dataset.approve);
+  const plugin=data.find(p=>p.id===b.dataset.approve);
+  const update={enabled:enable,reviewed:enable,updated_at:new Date().toISOString()};
+  if(enable&&(!plugin.repository_id||!plugin.license?.trim()||!plugin.license_url?.startsWith('https://'))){
+   const repository=repositories.find(r=>r.id===$('pluginRepo').value);
+   const license=$('pluginLicense').value.trim(),licenseUrl=$('pluginLicenseUrl').value.trim();
+   if(!repository||!license||!licenseUrl.startsWith('https://')){message('pluginMsg','For this legacy plugin, select its repository and enter licence details in the registration form before approving.');return}
+   Object.assign(update,{repository_id:repository.id,repository_name:repository.name,license,license_url:licenseUrl});
+  }
+  const {error}=await db.from('cloudstream_plugin_catalog').update(update).eq('id',b.dataset.approve);
   message('pluginMsg',error?'Plugin update failed: '+error.message:(enable?'Plugin marked reviewed and enabled for all clients.':'Plugin disabled for all clients.'));
   await loadPlugins(false);
  });
@@ -132,8 +178,10 @@ async function loadPlugins(readOnly){
  });
 }
 $('pluginSave').onclick=async()=>{
+ const repository=repositories.find(r=>r.id===$('pluginRepo').value);
  const row={
-  repository_name:$('pluginRepo').value.trim(),
+  repository_id:repository?.id,
+  repository_name:repository?.name,
   internal_name:$('pluginInternal').value.trim(),
   display_name:$('pluginName').value.trim(),
   language:$('pluginLanguage').value.trim()||'unspecified',
@@ -142,14 +190,16 @@ $('pluginSave').onclick=async()=>{
   api_version:Number($('pluginApi').value),
   download_url:$('pluginUrl').value.trim(),
   sha256:$('pluginHash').value.trim(),
+  license:$('pluginLicense').value.trim(),
+  license_url:$('pluginLicenseUrl').value.trim(),
   enabled:false,reviewed:false
  };
- if(!row.repository_name||!row.internal_name||!row.display_name||!row.download_url.startsWith('https://')||! /^(?:sha256-)?[a-fA-F0-9]{64}$/i.test(row.sha256)||!Number.isInteger(row.version)||row.version<0||!Number.isInteger(row.api_version)||row.api_version<0){
-  message('pluginMsg','Complete all required fields. Use an HTTPS download URL and a valid SHA-256 checksum (64 hexadecimal characters, optionally prefixed with sha256-).');return;
+ if(!row.repository_id||!row.internal_name||!row.display_name||!row.download_url.startsWith('https://')||!row.license||!row.license_url.startsWith('https://')||! /^(?:sha256-)?[a-fA-F0-9]{64}$/i.test(row.sha256)||!Number.isInteger(row.version)||row.version<0||!Number.isInteger(row.api_version)||row.api_version<0){
+  message('pluginMsg','Complete all required fields, including repository and licence details. Use HTTPS URLs and a valid SHA-256 checksum.');return;
  }
  const {error}=await db.from('cloudstream_plugin_catalog').insert(row);
  message('pluginMsg',error?'Registration failed: '+error.message:'Plugin version registered as disabled and unreviewed. Review it before enabling.');
- if(!error){['pluginRepo','pluginInternal','pluginName','pluginLanguage','pluginDescription','pluginUrl','pluginHash'].forEach(id=>$(id).value='');await loadPlugins(false);}
+ if(!error){['pluginRepo','pluginInternal','pluginName','pluginLanguage','pluginDescription','pluginUrl','pluginHash','pluginLicense','pluginLicenseUrl'].forEach(id=>$(id).value='');await loadPlugins(false);}
 };
 $('pluginReload').onclick=()=>loadPlugins(false);
 $('signout').onclick=async()=>{await db.auth.signOut();clearForm();await showSession()};

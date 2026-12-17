@@ -1,8 +1,8 @@
-package com.manistream.app.data
+package com.akashavani.app.data
 
-import com.manistream.app.model.SourceRepository
+import com.akashavani.app.model.SourceRepository
 
-/** ManaStream-owned repository catalogue. Only add repositories after reviewing their code, terms and licences. */
+/** Akashavani-owned repository catalogue. Only add repositories after reviewing their code, terms and licences. */
 class RepositoryCatalog(initial: List<SourceRepository> = emptyList()) {
     private val entries = initial.toMutableList()
     fun all(): List<SourceRepository> = entries.toList()

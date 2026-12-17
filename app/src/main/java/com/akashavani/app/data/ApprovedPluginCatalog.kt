@@ -1,8 +1,8 @@
-package com.manistream.app.data
+package com.akashavani.app.data
 
 import android.content.Context
 import android.system.Os
-import com.manistream.app.BuildConfig
+import com.akashavani.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
