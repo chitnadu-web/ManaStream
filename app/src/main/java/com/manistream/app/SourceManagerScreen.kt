@@ -1,4 +1,4 @@
-package com.manistream.app
+package com.akashavani.app
 
 import android.content.Context
 import androidx.compose.foundation.background
