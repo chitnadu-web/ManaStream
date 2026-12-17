@@ -1,7 +1,7 @@
-package com.manistream.app.data
+package com.akashavani.app.data
 
-import com.manistream.app.model.MediaItem
-import com.manistream.app.model.MediaKind
+import com.akashavani.app.model.MediaItem
+import com.akashavani.app.model.MediaKind
 
 /** Parses a user-supplied M3U playlist. Parsing does not grant rights to stream or redistribute entries. */
 object M3uParser {
