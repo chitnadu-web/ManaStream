@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val copyCloudStreamLicense by tasks.registering(Copy::class) {
+    from(rootProject.file("vendor/cloudstream/LICENSE"))
+    into(layout.buildDirectory.dir("generated/cloudstream-license"))
+    rename { "cloudstream-LICENSE" }
+}
+
 android {
     namespace = "com.akashavani.app"
     compileSdk = 35
@@ -23,6 +29,8 @@ android {
         buildConfig = true
     }
 
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/cloudstream-license"))
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -33,7 +41,10 @@ android {
     }
 }
 
+tasks.named("preBuild") { dependsOn(copyCloudStreamLicense) }
+
 dependencies {
+    implementation(project(":cloudstream-api"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
@@ -47,4 +58,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250107")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

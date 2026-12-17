@@ -72,6 +72,7 @@ internal object ApprovedPluginCatalog {
                 if (!matchesSha256Digest(downloadedDigest, approvedPlugin.sha256)) {
                     throw SecurityException("Provider checksum verification failed; the package was discarded.")
                 }
+                CloudStreamRuntime.inspectPackage(temporary)
                 Os.rename(temporary.absolutePath, destination.absolutePath)
                 destination
             } finally {

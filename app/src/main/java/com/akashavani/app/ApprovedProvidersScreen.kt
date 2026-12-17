@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.akashavani.app.data.ApprovedPlugin
 import com.akashavani.app.data.ApprovedPluginCatalog
+import com.akashavani.app.data.CloudStreamRuntime
 import kotlinx.coroutines.launch
 
 @Composable
@@ -56,7 +57,14 @@ fun ApprovedProvidersScreen() {
         }
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) {
+        try {
+            CloudStreamRuntime.initialize(context)
+            refresh()
+        } catch (exception: Exception) {
+            error = exception.message ?: "Unable to initialize the CloudStream API."
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().background(Night).padding(20.dp),
@@ -98,7 +106,7 @@ fun ApprovedProvidersScreen() {
                                     try {
                                         ApprovedPluginCatalog.downloadAndVerify(context, provider)
                                         providerMessages[provider.id] =
-                                            "Checksum verified and stored privately. Provider execution is not enabled in this build."
+                                            "Checksum and package manifest verified. Provider execution is not enabled in this build."
                                     } catch (exception: Exception) {
                                         providerMessages[provider.id] =
                                             exception.message ?: "Provider download or verification failed."
@@ -110,7 +118,7 @@ fun ApprovedProvidersScreen() {
                             Text(if (providerMessages[provider.id] == "Downloading and verifying…") "Verifying…" else "Download & verify")
                         }
                         providerMessages[provider.id]?.let {
-                            Text(it, color = if (it.startsWith("Checksum verified")) Gold else Muted, style = MaterialTheme.typography.labelSmall)
+                            Text(it, color = if (it.startsWith("Checksum and package manifest verified")) Gold else Muted, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
