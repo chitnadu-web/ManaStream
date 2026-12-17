@@ -1,3 +1,0 @@
-[submodule "cloudstream-runtime"]
-	path = vendor/cloudstream
-	url = https://github.com/recloudstream/cloudstream.git
