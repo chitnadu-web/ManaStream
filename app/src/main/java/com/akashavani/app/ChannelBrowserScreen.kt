@@ -29,61 +29,173 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.net.HttpURLConnection
 import java.net.URL
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 private const val TELUGU_PLAYLIST_URL = "https://iptv-org.github.io/iptv/languages/tel.m3u"
 
-private data class TvChannel(
-    val name: String,
-    val streamUrl: String,
-    val logo: String = "",
-    val group: String = "Telugu"
-)
+private data class TvChannel(val name: String, val streamUrl: String, val logo: String = "", val group: String = "Telugu", val source: String = "Playlist", val tvgId: String = "")
+private data class EpgProgramme(val title: String, val start: Long, val stop: Long)
+private data class EpgFeed(val name: String, val url: String)
 
-private suspend fun loadTeluguChannels(): List<TvChannel> = withContext(Dispatchers.IO) {
-    val connection = (URL(TELUGU_PLAYLIST_URL).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15000
-        readTimeout = 20000
-        instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "Akashavani/0.3")
-        setRequestProperty("Accept", "application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*")
-    }
+private fun parseXmltvTime(value: String): Long? {
+    val formats = listOf("yyyyMMddHHmmss Z", "yyyyMMddHHmmss")
+    for (format in formats) try {
+        return SimpleDateFormat(format, Locale.US).apply { isLenient = false }.parse(value.trim())?.time
+    } catch (_: Exception) { }
+    return null
+}
+
+private suspend fun loadEpg(context: android.content.Context): Map<String, List<EpgProgramme>> = withContext(Dispatchers.IO) {
+    val feeds = mutableListOf<EpgFeed>()
     try {
-        val code = connection.responseCode
-        if (code !in 200..299) throw IllegalStateException("Playlist server returned HTTP $code")
-        val lines = connection.inputStream.bufferedReader().use { it.readLines() }
-        if (lines.none { it.trim().startsWith("#EXTM3U", true) }) {
-            throw IllegalStateException("The URL did not return a valid M3U playlist")
+        val saved = org.json.JSONArray(context.getSharedPreferences("akashavani_sources", android.content.Context.MODE_PRIVATE).getString("sources", "[]") ?: "[]")
+        for (i in 0 until saved.length()) {
+            val row = saved.optJSONObject(i) ?: continue
+            if (row.optString("type") == "XMLTV EPG") {
+                val url = row.optString("url").trim()
+                if (url.startsWith("https://", true)) feeds += EpgFeed(row.optString("name"), url)
+            }
         }
+    } catch (_: Exception) { }
+    var backend: HttpURLConnection? = null
+    try {
+        val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type&enabled=eq.true&type=eq.XMLTV%20EPG")
+        backend = (endpoint.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10000; readTimeout = 15000
+            setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}")
+        }
+        if (backend.responseCode in 200..299) {
+            val rows = org.json.JSONArray(backend.inputStream.bufferedReader().use { it.readText() })
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val url = row.optString("url").trim()
+                if (url.startsWith("https://", true)) feeds += EpgFeed(row.optString("name"), url)
+            }
+        }
+    } catch (_: Exception) { } finally { backend?.disconnect() }
+    val result = mutableMapOf<String, MutableList<EpgProgramme>>()
+    for (feed in feeds.distinctBy { it.url }) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(feed.url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000; readTimeout = 25000; instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Akashavani/1.0")
+            }
+            if (connection.responseCode !in 200..299) continue
+            val parser = Xml.newPullParser()
+            parser.setInput(connection.inputStream, "UTF-8")
+            var event = parser.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG && parser.name == "programme") {
+                    val channelId = parser.getAttributeValue(null, "channel").orEmpty()
+                    val start = parseXmltvTime(parser.getAttributeValue(null, "start").orEmpty())
+                    val stop = parseXmltvTime(parser.getAttributeValue(null, "stop").orEmpty())
+                    var title = ""
+                    var inner = parser.next()
+                    while (inner != XmlPullParser.END_DOCUMENT && !(inner == XmlPullParser.END_TAG && parser.name == "programme")) {
+                        if (inner == XmlPullParser.START_TAG && parser.name == "title") title = parser.nextText().trim()
+                        else inner = parser.next()
+                    }
+                    if (channelId.isNotBlank() && title.isNotBlank() && start != null && stop != null)
+                        result.getOrPut(channelId) { mutableListOf() }.add(EpgProgramme(title, start, stop))
+                }
+                event = parser.next()
+            }
+        } catch (_: Exception) {
+            // A bad EPG feed must not interrupt live TV.
+        } finally { connection?.disconnect() }
+    }
+    result.mapValues { (_, programmes) -> programmes.sortedBy { it.start } }
+}
+private data class PlaylistSource(val name: String, val url: String)
+
+private suspend fun fetchPlaylist(source: PlaylistSource): List<TvChannel> = withContext(Dispatchers.IO) {
+    var connection: HttpURLConnection? = null
+    try {
+        connection = (URL(source.url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000; readTimeout = 20000; instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Akashavani/0.4")
+            setRequestProperty("Accept", "application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*")
+        }
+        val code = connection.responseCode
+        if (code !in 200..299) throw IllegalStateException("HTTP $code")
+        val lines = connection.inputStream.bufferedReader().use { it.readLines() }
+        if (lines.none { it.trim().startsWith("#EXTM3U", true) }) throw IllegalStateException("Not a valid M3U playlist")
         val channels = mutableListOf<TvChannel>()
-        var pendingName: String? = null
-        var pendingLogo = ""
-        var pendingGroup = "Telugu"
+        var pendingName: String? = null; var pendingLogo = ""; var pendingGroup = source.name; var pendingId = ""
         val logoRegex = Regex("""tvg-logo="([^"]*)"""", RegexOption.IGNORE_CASE)
         val groupRegex = Regex("""group-title="([^"]*)"""", RegexOption.IGNORE_CASE)
+        val idRegex = Regex("""tvg-id="([^"]*)"""", RegexOption.IGNORE_CASE)
         for (line in lines) {
             val value = line.trim()
             if (value.startsWith("#EXTINF", true)) {
-                pendingName = value.substringAfterLast(',', "").trim().ifBlank { "Unnamed channel" }
+                pendingName = value.substringAfterLast(",", "").trim().ifBlank { "Unnamed channel" }
                 pendingLogo = logoRegex.find(value)?.groupValues?.getOrNull(1).orEmpty()
-                pendingGroup = groupRegex.find(value)?.groupValues?.getOrNull(1)?.ifBlank { "Telugu" } ?: "Telugu"
+                pendingGroup = groupRegex.find(value)?.groupValues?.getOrNull(1)?.ifBlank { source.name } ?: source.name
+                pendingId = idRegex.find(value)?.groupValues?.getOrNull(1).orEmpty()
             } else if (pendingName != null && value.isNotEmpty() && !value.startsWith("#")) {
-                if (value.startsWith("https://", true) || value.startsWith("http://", true)) {
-                    channels.add(TvChannel(pendingName!!, value, pendingLogo, pendingGroup))
-                }
-                pendingName = null
-                pendingLogo = ""
-                pendingGroup = "Telugu"
+                if (value.startsWith("https://", true) || value.startsWith("http://", true)) channels.add(TvChannel(pendingName!!, value, pendingLogo, pendingGroup, source.name, pendingId))
+                pendingName = null; pendingLogo = ""; pendingGroup = source.name; pendingId = ""
             }
         }
-        channels.distinctBy { it.name + "|" + it.streamUrl }
-    } finally {
-        connection.disconnect()
-    }
+        channels
+    } finally { connection?.disconnect() }
 }
 
+private suspend fun loadAllChannels(context: android.content.Context): Pair<List<TvChannel>, List<String>> = withContext(Dispatchers.IO) {
+    val sources = mutableListOf<PlaylistSource>()
+    val errors = mutableListOf<String>()
+    // Sources added inside the app are always loaded; backend-managed sources are merged when available.
+    try {
+        val raw = context.getSharedPreferences("akashavani_sources", android.content.Context.MODE_PRIVATE).getString("sources", null)
+        val saved = org.json.JSONArray(raw ?: "[]")
+        for (i in 0 until saved.length()) {
+            val row = saved.optJSONObject(i) ?: continue
+            if (row.optString("type") == "M3U / M3U8") {
+                val url = row.optString("url").trim()
+                if (url.startsWith("https://", true) || url.startsWith("http://", true))
+                    sources += PlaylistSource(row.optString("name").ifBlank { "Local playlist" }, url)
+            }
+        }
+    } catch (e: Exception) { errors += "Saved playlists: " + (e.message ?: "could not read") }
+
+    var connection: HttpURLConnection? = null
+    try {
+        val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type,category&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
+        connection = (endpoint.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"; connectTimeout = 12000; readTimeout = 20000
+            setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}")
+            setRequestProperty("Accept", "application/json")
+        }
+        val code = connection.responseCode
+        if (code !in 200..299) throw IllegalStateException("Backend HTTP $code")
+        val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        for (i in 0 until array.length()) {
+            val row = array.optJSONObject(i) ?: continue
+            val url = row.optString("url").trim()
+            if (url.startsWith("https://", true) || url.startsWith("http://", true))
+                sources += PlaylistSource(row.optString("name").ifBlank { "Backend playlist" }, url)
+        }
+    } catch (e: Exception) { errors += "Backend playlist catalogue: " + (e.message ?: "unavailable") }
+    finally { connection?.disconnect() }
+
+    if (sources.isEmpty()) return@withContext emptyList<TvChannel>() to (errors + "Add an M3U playlist in Source Manager or enable one in the admin dashboard.")
+    val all = mutableListOf<TvChannel>()
+    for (source in sources.distinctBy { it.url }) {
+        try { all += fetchPlaylist(source) }
+        catch (e: Exception) { errors += source.name + ": " + (e.message ?: "could not load") }
+    }
+    all.distinctBy { it.name + "|" + it.streamUrl } to errors
+}
 @Composable
 fun ChannelBrowserScreen() {
     var channels by remember { mutableStateOf<List<TvChannel>>(emptyList()) }
+    var epg by remember { mutableStateOf<Map<String, List<EpgProgramme>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
@@ -114,8 +226,12 @@ fun ChannelBrowserScreen() {
         loading = true
         error = null
         try {
-            channels = loadTeluguChannels()
-            if (channels.isEmpty()) error = "The playlist loaded, but no channel entries were found."
+            val result = loadAllChannels(context)
+            channels = result.first
+            epg = loadEpg(context)
+            val sourceErrors = result.second
+            if (channels.isEmpty()) error = if (sourceErrors.isEmpty()) "No channel entries were found." else sourceErrors.joinToString(" • ")
+            else if (sourceErrors.isNotEmpty()) error = "Some playlists could not load: " + sourceErrors.joinToString(" • ")
         } catch (e: Exception) {
             error = e.message ?: "Unable to load the Telugu playlist."
         } finally {
@@ -133,16 +249,9 @@ fun ChannelBrowserScreen() {
             ChannelPlayer(
                 streamUrl = selected!!.streamUrl,
                 modifier = Modifier.fillMaxSize(),
-                fullScreen = true
+                fullScreen = true,
+                onFullScreen = { setFullScreen(false) }
             )
-            Surface(
-                color = Color(0xCC101820),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.align(Alignment.TopStart).padding(16.dp).clickable { setFullScreen(false) }
-            ) {
-                Text("✕  Exit full screen", color = Color.White, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
-            }
             Text(selected!!.name, color = Color.White, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.TopEnd).padding(22.dp))
         }
@@ -155,8 +264,8 @@ fun ChannelBrowserScreen() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("LIVE TELEVISION", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Text("Telugu channels", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                    Text("${channels.size} channels available", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Live TV channels", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                    Text("${channels.size} channels from your saved playlists", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
@@ -178,7 +287,7 @@ fun ChannelBrowserScreen() {
 
             if (wideLayout) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    ChannelList(filtered, selected, { selected = it }, Modifier.weight(0.38f).fillMaxHeight())
+                    ChannelList(filtered, selected, { selected = it }, Modifier.weight(0.38f).fillMaxHeight(), epg)
                     Column(Modifier.weight(0.62f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("NOW PLAYING", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
@@ -214,7 +323,7 @@ fun ChannelBrowserScreen() {
                     }
                     ChannelPlayer(selected!!.streamUrl, Modifier.fillMaxWidth().height(220.dp), onFullScreen = { setFullScreen(true) })
                 }
-                ChannelList(filtered, selected, { selected = it }, Modifier.weight(1f).fillMaxWidth())
+                ChannelList(filtered, selected, { selected = it }, Modifier.weight(1f).fillMaxWidth(), epg)
             }
             Text("Stream availability depends on the broadcaster. Only watch streams you are authorised to access.",
                 color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -227,7 +336,8 @@ private fun ChannelList(
     channels: List<TvChannel>,
     selected: TvChannel?,
     onSelect: (TvChannel) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    epg: Map<String, List<EpgProgramme>> = emptyMap()
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -250,6 +360,12 @@ private fun ChannelList(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                             Text(channel.group, color = Muted, style = MaterialTheme.typography.labelSmall)
+                            val now = System.currentTimeMillis()
+                            val schedule = epg[channel.tvgId].orEmpty()
+                            val current = schedule.firstOrNull { it.start <= now && it.stop > now }
+                            val upcoming = schedule.firstOrNull { it.start > now }
+                            if (current != null) Text("NOW • ${current.title}", color = Aqua, style = MaterialTheme.typography.labelSmall)
+                            if (upcoming != null) Text("NEXT • ${upcoming.title}", color = Muted, style = MaterialTheme.typography.labelSmall)
                         }
                         Text(if (active) "PLAYING" else "▶", color = if (active) Aqua else Muted, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                     }
@@ -260,7 +376,7 @@ private fun ChannelList(
 }
 
 @Composable
-private fun ChannelPlayer(
+fun ChannelPlayer(
     streamUrl: String,
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false,
@@ -282,16 +398,32 @@ private fun ChannelPlayer(
     }
     DisposableEffect(player) { onDispose { player.release() } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            factory = { ctx -> PlayerView(ctx).apply {
-                this.player = player
-                useController = true
-                controllerAutoShow = true
-                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            } },
-            update = { it.player = player }
-        )
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx -> PlayerView(ctx).apply {
+                    this.player = player
+                    useController = true
+                    controllerAutoShow = true
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                } },
+                update = { it.player = player }
+            )
+            if (onFullScreen != null) {
+                Surface(
+                    color = Color(0xCC101820),
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).clickable { onFullScreen() }
+                ) {
+                    Text(
+                        if (fullScreen) "⛶  EXIT FULL SCREEN" else "⛶  FULL SCREEN",
+                        color = Aqua,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
         playbackError?.let {
             Text("Playback failed: $it. This stream may be offline or unsupported.", color = Color(0xFFFF9B75), style = MaterialTheme.typography.labelSmall)
         }
