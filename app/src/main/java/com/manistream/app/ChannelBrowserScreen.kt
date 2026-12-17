@@ -1,4 +1,4 @@
-package com.manistream.app
+package com.akashavani.app
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
