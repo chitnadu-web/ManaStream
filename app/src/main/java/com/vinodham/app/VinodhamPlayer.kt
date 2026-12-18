@@ -94,6 +94,8 @@ fun VinodhamPlayer(
     sourceLabels: List<String> = emptyList(),
     currentSource: Int = 0,
     onPickSource: ((Int) -> Unit)? = null,
+    embedded: Boolean = false,
+    onToggleFullScreen: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -124,8 +126,9 @@ fun VinodhamPlayer(
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
     }
-    DisposableEffect(Unit) {
+    DisposableEffect(embedded) {
         val activity = context as? Activity
+        if (embedded) return@DisposableEffect onDispose { }
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
@@ -142,7 +145,7 @@ fun VinodhamPlayer(
             controlsVisible = false
         }
     }
-    BackHandler { if (showTracks) showTracks = false else if (showSources) showSources = false else onBack() }
+    BackHandler(enabled = !embedded || showTracks || showSources) { if (showTracks) showTracks = false else if (showSources) showSources = false else onBack() }
 
     Box(
         modifier
@@ -168,7 +171,7 @@ fun VinodhamPlayer(
         )
         if (buffering) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Accent)
 
-        if (locked) {
+        if (locked && !embedded) {
             if (controlsVisible) {
                 Surface(
                     color = Overlay, shape = RoundedCornerShape(24.dp),
@@ -178,25 +181,25 @@ fun VinodhamPlayer(
         } else if (controlsVisible) {
             Box(Modifier.fillMaxSize().background(Color(0x66000000)))
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("←", color = Color.White, fontSize = 28.sp, modifier = Modifier.clickable { onBack() }.padding(8.dp))
+                if (!embedded) Text("←", color = Color.White, fontSize = 28.sp, modifier = Modifier.clickable { onBack() }.padding(8.dp))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     subtitle?.let { Text(it, color = Color.White, fontSize = 13.sp, maxLines = 1, textAlign = TextAlign.Center) }
                     Text(title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
                 }
-                Spacer(Modifier.width(44.dp))
+                if (!embedded) Spacer(Modifier.width(44.dp))
             }
-            Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                SkipButton("⟲ 10") { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touch++ }
+            Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (embedded) 28.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (duration > 0) SkipButton("⟲ 10") { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touch++ }
                 Surface(
                     color = Color(0x99000000), shape = CircleShape,
                     modifier = Modifier.size(64.dp).clickable { if (player.isPlaying) player.pause() else player.play(); touch++ }
                 ) { Box(contentAlignment = Alignment.Center) { Text(if (isPlaying) "❚❚" else "▶", color = Color.White, fontSize = 24.sp) } }
-                SkipButton("10 ⟳") { player.seekTo(player.currentPosition + 10_000); touch++ }
+                if (duration > 0) SkipButton("10 ⟳") { player.seekTo(player.currentPosition + 10_000); touch++ }
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(formatTime(position), color = Color.White, fontSize = 13.sp)
-                    Slider(
+                    if (duration > 0) Slider(
                         value = scrubbing ?: if (duration > 0) position.toFloat() / duration else 0f,
                         onValueChange = { scrubbing = it; touch++ },
                         onValueChangeFinished = {
@@ -206,14 +209,15 @@ fun VinodhamPlayer(
                         enabled = duration > 0,
                         colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
-                    )
-                    Text(if (duration > 0) formatTime(duration) else "LIVE", color = Color.White, fontSize = 13.sp)
+                    ) else Spacer(Modifier.weight(1f))
+                    Text(if (duration > 0) formatTime(duration) else "● LIVE", color = if (duration > 0) Color.White else Color(0xFFFF5252), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    BarAction("🔓", "Lock") { locked = true; controlsVisible = true; touch++ }
-                    BarAction("⛶", "Resize · ${resizeModes[resizeIndex].first}") { resizeIndex = (resizeIndex + 1) % resizeModes.size; touch++ }
+                    if (!embedded) BarAction("🔓", "Lock") { locked = true; controlsVisible = true; touch++ }
+                    BarAction("▭", "Resize · ${resizeModes[resizeIndex].first}") { resizeIndex = (resizeIndex + 1) % resizeModes.size; touch++ }
                     if (sourceLabels.size > 1 && onPickSource != null) BarAction("☰", "Source") { showSources = true }
                     BarAction("▮▮▮", "Tracks") { showTracks = true }
+                    onToggleFullScreen?.let { toggle -> BarAction("⛶", if (embedded) "Full screen" else "Exit full screen") { toggle() } }
                 }
             }
         }

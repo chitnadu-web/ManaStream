@@ -277,16 +277,13 @@ fun ChannelBrowserScreen() {
     }
 
     if (fullScreen && selected != null) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            ChannelPlayer(
-                streamUrl = selected!!.streamUrl,
-                modifier = Modifier.fillMaxSize(),
-                fullScreen = true,
-                onFullScreen = { setFullScreen(false) }
-            )
-            Text(selected!!.name, color = Color.White, fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(22.dp))
-        }
+        ChannelPlayer(
+            streamUrl = selected!!.streamUrl,
+            title = selected!!.name,
+            modifier = Modifier.fillMaxSize(),
+            fullScreen = true,
+            onToggleFullScreen = { setFullScreen(false) }
+        )
         return
     }
 
@@ -322,39 +319,21 @@ fun ChannelBrowserScreen() {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     ChannelList(filtered, selected, { selected = it }, Modifier.weight(0.38f).fillMaxHeight(), epg)
                     Column(Modifier.weight(0.62f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("NOW PLAYING", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            if (selected != null) {
-                                FilledTonalButton(
-                                    onClick = { setFullScreen(true) },
-                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = SurfaceRaised, contentColor = Aqua),
-                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-                                ) {
-                                    Text("⛶  FULL SCREEN", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
+                        Text("NOW PLAYING", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         if (selected != null) {
                             Text(selected!!.name, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            ChannelPlayer(selected!!.streamUrl, Modifier.fillMaxWidth().weight(1f), onFullScreen = { setFullScreen(true) })
+                            ChannelPlayer(selected!!.streamUrl, selected!!.name, Modifier.fillMaxWidth().weight(1f), onToggleFullScreen = { setFullScreen(true) })
                         } else {
                             Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                                 Text("Choose a channel to start watching", color = Muted)
                             }
                         }
-                        Text("Select any channel from the list. Use full screen for a TV-style viewing experience.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Select any channel from the list.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             } else {
                 if (selected != null) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text("NOW PLAYING", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            Text(selected!!.name, color = Color.White, fontWeight = FontWeight.Bold)
-                        }
-                        TextButton(onClick = { setFullScreen(true) }) { Text("⛶ Full screen", color = Aqua) }
-                    }
-                    ChannelPlayer(selected!!.streamUrl, Modifier.fillMaxWidth().height(220.dp), onFullScreen = { setFullScreen(true) })
+                    ChannelPlayer(selected!!.streamUrl, selected!!.name, Modifier.fillMaxWidth().height(230.dp), onToggleFullScreen = { setFullScreen(true) })
                 }
                 ChannelList(filtered, selected, { selected = it }, Modifier.weight(1f).fillMaxWidth(), epg)
             }
@@ -411,9 +390,10 @@ private fun ChannelList(
 @Composable
 fun ChannelPlayer(
     streamUrl: String,
+    title: String = "",
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false,
-    onFullScreen: (() -> Unit)? = null
+    onToggleFullScreen: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var playbackError by remember(streamUrl) { mutableStateOf<String?>(null) }
@@ -430,35 +410,22 @@ fun ChannelPlayer(
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx -> PlayerView(ctx).apply {
-                    this.player = player
-                    useController = true
-                    controllerAutoShow = true
-                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                } },
-                update = { it.player = player }
-            )
-            if (onFullScreen != null) {
-                Surface(
-                    color = Color(0xCC101820),
-                    shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).clickable { onFullScreen() }
-                ) {
-                    Text(
-                        if (fullScreen) "⛶  EXIT FULL SCREEN" else "⛶  FULL SCREEN",
-                        color = Aqua,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                    )
-                }
-            }
-        }
+    Box(modifier) {
+        VinodhamPlayer(
+            player = player,
+            title = title,
+            subtitle = if (fullScreen) null else "Live TV",
+            onBack = { onToggleFullScreen?.invoke() },
+            embedded = !fullScreen,
+            onToggleFullScreen = onToggleFullScreen,
+            modifier = Modifier.fillMaxSize()
+        )
         playbackError?.let {
-            Text("Playback failed: $it. This stream may be offline or unsupported.", color = Color(0xFFFF9B75), style = MaterialTheme.typography.labelSmall)
+            Text(
+                "Playback failed: $it. This stream may be offline or unsupported.",
+                color = Color(0xFFFF9B75), style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp)
+            )
         }
     }
 }
