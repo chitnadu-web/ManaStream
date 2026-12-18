@@ -1,4 +1,4 @@
-package com.akashavani.app.model
+package com.vinodham.app.model
 
 enum class MediaKind { LIVE_TV, MOVIE, SPORTS }
 

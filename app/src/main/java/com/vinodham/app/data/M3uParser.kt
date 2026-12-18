@@ -1,7 +1,7 @@
-package com.akashavani.app.data
+package com.vinodham.app.data
 
-import com.akashavani.app.model.MediaItem
-import com.akashavani.app.model.MediaKind
+import com.vinodham.app.model.MediaItem
+import com.vinodham.app.model.MediaKind
 
 /** Parses a user-supplied M3U playlist. Parsing does not grant rights to stream or redistribute entries. */
 object M3uParser {

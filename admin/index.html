@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Akashavani • Source Admin</title>
+<title>Vinodham • Admin</title>
 <style>
 :root{color-scheme:dark;--bg:#080d16;--panel:#141e2c;--raised:#1d2b3d;--aqua:#52d6c5;--muted:#9eacbd;--line:#29384a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
@@ -10,87 +10,280 @@ main{max-width:1050px;margin:0 auto;padding:28px 18px 60px}.brand{color:var(--aq
 h1{margin:8px 0 4px;font-size:30px}p{color:var(--muted);line-height:1.5}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:18px 0}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--line);background:#0d1521;color:white}
+input[type=checkbox]{width:auto}
 label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
 button{border:0;border-radius:9px;padding:11px 16px;background:var(--aqua);color:#08111a;font-weight:750;cursor:pointer}
 button.secondary{background:var(--raised);color:#fff}button.danger{background:#6b3034;color:#fff}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
-.item{border-top:1px solid var(--line);padding:14px 0}.item:first-child{border-top:0}
+.item{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;align-items:center}.item:first-child{border-top:0}
+.item .grow{flex:1;min-width:0}.item select{width:130px}
 .small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.status{padding:6px 10px;border-radius:20px;background:var(--raised);font-size:12px;color:var(--aqua)}
 .hidden{display:none!important}.notice{padding:12px;border-radius:10px;background:var(--raised);color:var(--muted);margin-top:12px;white-space:pre-wrap}
 @media(max-width:650px){.grid{grid-template-columns:1fr}.row{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body><main>
-<div class="brand">AKASHAVANI / ADMIN</div><h1>Source catalogue</h1>
-<p>Manage authorised M3U/M3U8 playlists, JSON catalogues and XMLTV programme guides. Changes appear in connected app installs when they refresh.</p>
+<div class="brand">VINODHAM / ADMIN</div><h1>Admin</h1>
 <section id="auth" class="panel">
 <h2>Administrator sign in</h2>
 <div class="grid">
-<div><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="you@example.com"></div>
-<div><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"></div>
+<div><label>Email</label><input id="email" type="email" autocomplete="username"></div>
+<div><label>Password</label><input id="password" type="password" autocomplete="current-password"></div>
 </div>
-<div class="actions"><button id="signin">Sign in</button><button id="signup" class="secondary">Create account</button></div>
-<div id="authmsg" class="notice">Use your Supabase Auth account. New accounts must be granted the admin role before they can edit sources.</div>
+<div class="actions"><button id="signin">Sign in</button></div>
+<div id="authmsg" class="notice">Use your Supabase Auth admin account.</div>
 </section>
 <section id="app" class="hidden">
-<div class="row"><div><h2>Manage sources</h2><div id="who" class="small"></div></div><button id="signout" class="secondary">Sign out</button></div>
+<div class="row"><div id="who" class="small"></div><button id="signout" class="secondary">Sign out</button></div>
+
+<div class="panel" id="accessPanel">
+<h2>Access PINs</h2>
+<p class="small">Create six-digit PINs for viewers. Users choose their own profile name in the app; you control the PIN, expiry and device limit here.</p>
+<div class="grid">
+<div><label>Label / recipient (optional)</label><input id="pinNote" maxlength="80" placeholder="e.g. Family room"></div>
+<div><label>Maximum devices</label><input id="pinDevices" type="number" min="1" max="20" value="1"></div>
+<div><label>Expiry (optional)</label><input id="pinExpiry" type="datetime-local"></div>
+</div>
+<div class="actions"><button id="createPin">Generate PIN</button><button id="refreshPins" class="secondary">Refresh list</button></div>
+<div id="pinMsg" class="notice">PINs are managed here. The user enters their own name plus the PIN you provide.</div>
+<div class="row" style="margin-top:14px"><strong>Issued PINs</strong><span id="pinCount" class="status">0 PINs</span></div>
+<div id="pinList"></div>
+</div>
+
 <div class="panel">
-<h3 id="formtitle">Add a source</h3>
+<h2>CloudStream plugins</h2>
+<p class="small">Paste a CloudStream repository link, tick the plugins you want, and add them. The app installs them automatically and shows them in the tab you choose.</p>
+<label>Repository link (HTTPS)</label>
+<input id="repoUrl" type="url" placeholder="https://raw.githubusercontent.com/.../repo.json">
+<div class="actions"><button id="check">Check plugins</button></div>
+<div id="csMsg" class="notice">Paste a link and press Check plugins.</div>
+<div id="found" class="hidden">
+  <div class="actions"><button id="selAll" class="secondary">Select all</button><button id="selNone" class="secondary">Select none</button><button id="addSel">Add selected</button></div>
+  <div id="foundList"></div>
+</div>
+</div>
+
+<div class="panel">
+<div class="row"><h3>Added plugins</h3><span id="addedCount" class="status">0 plugins</span></div>
+<div id="addedList"></div>
+</div>
+
+<div class="panel">
+<h3>App update</h3>
+<p class="small">Publish the newest build so the app offers "Update now" in Settings.</p>
+<div id="updInfo" class="notice">Loading latest build…</div>
+<div class="actions"><button id="publishUpd" class="hidden">Publish to app</button></div>
+<h3 style="margin-top:18px">Or save an update link manually</h3>
+<div class="grid">
+<div><label>Version code (number, higher than current)</label><input id="uCode" type="number" min="1"></div>
+<div><label>Version name</label><input id="uName" placeholder="0.1.50"></div>
+<div><label>APK download link (HTTPS)</label><input id="uUrl" type="url" placeholder="https://.../Vinodham.apk"></div>
+<div><label>What is new</label><input id="uNotes"></div>
+</div>
+<div class="actions"><button id="saveUpd">Save update link</button></div>
+</div>
+
+<div class="panel">
+<h3 id="formtitle">M3U / playlist sources</h3>
 <input id="editid" type="hidden">
 <div class="grid">
-<div><label>Source name</label><input id="name" placeholder="Example: My licensed playlist"></div>
-<div><label>Source URL (HTTPS)</label><input id="url" type="url" placeholder="https://example.com/list.m3u"></div>
+<div><label>Source name</label><input id="name"></div>
+<div><label>Source URL (HTTPS)</label><input id="url" type="url"></div>
 <div><label>Type</label><select id="type"><option>M3U / M3U8</option><option>JSON catalogue</option><option>XMLTV EPG</option></select></div>
-<div><label>Category</label><input id="category" placeholder="Telugu, News, General…"></div>
+<div><label>Category</label><select id="category"><option>Telugu</option><option>Hindi</option><option>English</option><option>Tamil</option><option>Kannada</option><option>Malayalam</option><option>Sports</option><option>General</option></select></div>
 </div>
-<div class="actions"><button id="save">Save source</button><button id="cancel" class="secondary hidden">Cancel edit</button><button id="reload" class="secondary">Refresh list</button></div>
+<div class="grid"><div><label>Or upload an M3U / M3U8 file (stored in Supabase, uses Name + Category above)</label><input id="m3uFile" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"></div></div>
+<div class="actions"><button id="uploadM3u" class="secondary">Upload file and add as source</button></div>
+<div class="actions"><button id="save">Save source</button><button id="cancel" class="secondary hidden">Cancel edit</button></div>
 <div id="appmsg" class="notice">Only add sources you own or are authorised to use.</div>
+<div class="row" style="margin-top:14px"><strong>Configured sources</strong><span id="count" class="status">0 sources</span></div>
+<div id="list"></div>
 </div>
-<div class="panel"><div class="row"><h3>Configured sources</h3><span id="count" class="status">0 sources</span></div><div id="list"></div></div>
 </section>
 </main>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-const SUPABASE_URL='https://nwktssfkyqtxgqmthpwe.supabase.co';
-const SUPABASE_KEY='sb_publishable_5N8VegFrTnU5_BHBWXt7bQ_9EhIWvd9';
-const db=createClient(SUPABASE_URL,SUPABASE_KEY);
+const db=createClient('https://nwktssfkyqtxgqmthpwe.supabase.co','sb_publishable_5N8VegFrTnU5_BHBWXt7bQ_9EhIWvd9');
 const $=id=>document.getElementById(id);
-function message(id,text){$(id).textContent=text}
-function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const TABS=['Movies','Series','Sports','Live TV'];
+let isAdmin=false, found=[];
+const message=(id,t)=>{$(id).textContent=t};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tabOptions=sel=>TABS.map(t=>`<option${t===sel?' selected':''}>${t}</option>`).join('');
+
+function guessTab(p){
+ const types=(p.tvTypes||[]).map(t=>String(t).toLowerCase()), name=String(p.name||p.internalName||'').toLowerCase();
+ if(name.includes('sport'))return 'Sports';
+ if(types.includes('live'))return 'Live TV';
+ if(types.some(t=>t==='movie'||t==='animemovie')||!types.length)return 'Movies';
+ return 'Series';
+}
+async function getJson(url){
+ const r=await fetch(url);
+ if(!r.ok)throw new Error('HTTP '+r.status+' for '+url);
+ return r.json();
+}
+
 async function showSession(){
  const {data:{session}}=await db.auth.getSession();
+ isAdmin=session?.user.app_metadata?.role==='admin';
  if(!session){$('auth').classList.remove('hidden');$('app').classList.add('hidden');return}
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
- $('who').textContent=session.user.email||'Signed in';
- const role=session.user.app_metadata?.role;
- if(role!=='admin'){message('appmsg','Signed in, but this account is not an administrator yet. In Supabase SQL Editor, grant the admin role to this exact account using the setup SQL documented in admin/README.md.');$('save').disabled=true;await loadSources(true);return}
- $('save').disabled=false;await loadSources(false);
+ $('who').textContent=(session.user.email||'Signed in')+(isAdmin?'':' (not an admin yet)');
+ if(!isAdmin){message('csMsg','This account is not an administrator yet, so it cannot add plugins.');$('check').disabled=true;$('save').disabled=true;return}
+ $('check').disabled=false;$('save').disabled=false;
+ await loadAdded();await loadSources();await loadUpdate();await loadAccessCodes();
 }
-async function loadSources(readOnly){
- const {data,error}=await db.from('source_catalog').select('*').order('name');
- if(error){message('appmsg','Could not load catalogue: '+error.message);return}
+
+let latestBuild=null;
+async function loadUpdate(){
+ $('publishUpd').classList.add('hidden');
+ try{
+  const r=await getJson('https://api.github.com/repos/chitnadu-web/ManaStream/releases/latest');
+  const asset=(r.assets||[]).find(a=>a.name.endsWith('.apk'));
+  const code=parseInt(String(r.tag_name).replace(/\D/g,''),10);
+  if(!asset||!code)throw new Error('No APK found in the latest release.');
+  latestBuild={version_code:code,version_name:'0.1.'+code,apk_url:asset.browser_download_url,notes:r.name||''};
+  const {data}=await db.from('app_updates').select('version_code').order('version_code',{ascending:false}).limit(1);
+  const live=data&&data[0]?data[0].version_code:0;
+  if(live>=code){message('updInfo','Latest build '+latestBuild.version_name+' is already published to the app.');return}
+  message('updInfo','New build '+latestBuild.version_name+' is ready (app currently offers '+(live||'nothing')+').');
+  $('publishUpd').classList.remove('hidden');
+ }catch(e){message('updInfo','Could not read latest build: '+e.message)}
+}
+$('publishUpd').onclick=async()=>{
+ const {error}=await db.from('app_updates').upsert(latestBuild,{onConflict:'version_code'});
+ message('updInfo',error?'Publish failed: '+error.message:'Published '+latestBuild.version_name+'. Apps will now offer the update.');
+ if(!error)$('publishUpd').classList.add('hidden');
+}
+
+$('check').onclick=async()=>{
+ const url=$('repoUrl').value.trim();
+ if(!url.startsWith('https://')){message('csMsg','Enter a valid HTTPS repository link.');return}
+ message('csMsg','Checking…');$('found').classList.add('hidden');
+ try{
+  const manifest=await getJson(url);
+  const lists=manifest.pluginLists||[];
+  if(!lists.length)throw new Error('This link has no pluginLists. Paste the repository .json link.');
+  const plugins=[];
+  for(const l of lists){const arr=await getJson(l);if(Array.isArray(arr))plugins.push(...arr)}
+  found=plugins.filter(p=>p.url&&String(p.url).startsWith('https://')&&p.internalName&&p.status!==0)
+   .map(p=>({...p,tab:guessTab(p)}));
+  if(!found.length)throw new Error('No plugins were found in this repository.');
+  $('foundList').innerHTML=found.map((p,i)=>`<div class="item"><input type="checkbox" data-i="${i}"><div class="grow"><strong>${esc(p.name||p.internalName)}</strong> <span class="small">v${esc(p.version)} • ${esc(p.language||'')} • ${esc((p.tvTypes||[]).join(', '))}</span><div class="small">${esc(p.description||'')}</div></div><select data-tab="${i}">${tabOptions(p.tab)}</select></div>`).join('');
+  $('found').classList.remove('hidden');
+  message('csMsg',`Found ${found.length} plugins${manifest.name?' in '+manifest.name:''}. Tick the ones you want.`);
+ }catch(e){message('csMsg','Could not read the repository: '+e.message)}
+};
+$('selAll').onclick=()=>$('foundList').querySelectorAll('[data-i]').forEach(c=>c.checked=true);
+$('selNone').onclick=()=>$('foundList').querySelectorAll('[data-i]').forEach(c=>c.checked=false);
+$('addSel').onclick=async()=>{
+ const rows=[...$('foundList').querySelectorAll('[data-i]:checked')].map(c=>{
+  const i=Number(c.dataset.i),p=found[i];
+  return {internal_name:p.internalName,display_name:p.name||p.internalName,description:p.description||'',language:p.language||'',version:Number(p.version)||0,download_url:p.url,repo_url:$('repoUrl').value.trim(),tab:$('foundList').querySelector(`[data-tab="${i}"]`).value,enabled:true};
+ });
+ if(!rows.length){message('csMsg','Tick at least one plugin.');return}
+ const {error}=await db.from('cs_plugins').upsert(rows,{onConflict:'internal_name'});
+ message('csMsg',error?'Save failed: '+error.message:`Added ${rows.length} plugin(s). The app will install them automatically.`);
+ if(!error)await loadAdded();
+};
+
+async function loadAdded(){
+ const {data,error}=await db.from('cs_plugins').select('*').order('display_name');
+ if(error){message('csMsg','Could not load plugins: '+error.message+' (run migration 006 in Supabase first)');return}
+ $('addedCount').textContent=data.length+' plugins';
+ $('addedList').innerHTML=data.length?data.map(p=>`<div class="item"><div class="grow"><strong>${esc(p.display_name)}</strong> <span class="small">v${p.version} • ${esc(p.language)}</span><div class="small">${esc(p.download_url)}</div></div><select data-ptab="${p.id}">${tabOptions(p.tab)}</select><button class="secondary" data-ptoggle="${p.id}" data-on="${p.enabled}">${p.enabled?'Disable':'Enable'}</button><button class="danger" data-pdel="${p.id}">Remove</button></div>`).join(''):'<p>No plugins added yet.</p>';
+ $('addedList').querySelectorAll('[data-ptab]').forEach(s=>s.onchange=async()=>{const {error}=await db.from('cs_plugins').update({tab:s.value}).eq('id',s.dataset.ptab);message('csMsg',error?error.message:'Tab updated.')});
+ $('addedList').querySelectorAll('[data-ptoggle]').forEach(b=>b.onclick=async()=>{await db.from('cs_plugins').update({enabled:b.dataset.on!=='true'}).eq('id',b.dataset.ptoggle);await loadAdded()});
+ $('addedList').querySelectorAll('[data-pdel]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this plugin?'))return;await db.from('cs_plugins').delete().eq('id',b.dataset.pdel);await loadAdded()});
+}
+
+async function loadAccessCodes(){
+ const {data,error}=await db.from('access_codes').select('code,note,enabled,expires_at,max_devices,created_at,device_activations(device_id)').order('created_at',{ascending:false});
+ if(error){message('pinMsg','Could not load PINs: '+error.message+' (apply migration 012_access_code_admin.sql first)');return}
+ $('pinCount').textContent=data.length+' PINs';
+ $('pinList').innerHTML=data.length?data.map(p=>{
+  const used=(p.device_activations||[]).length,expired=p.expires_at&&new Date(p.expires_at)<new Date();
+  return '<div class="item"><div class="grow"><strong style="font-size:18px;letter-spacing:.12em">'+esc(p.code)+'</strong> <span class="small">'+esc(p.note||'No label')+'</span><div class="small">'+used+'/'+p.max_devices+' devices • '+(p.enabled?'Enabled':'Disabled')+(expired?' • Expired':'')+(p.expires_at?' • Expires '+esc(new Date(p.expires_at).toLocaleString()):' • No expiry')+'</div></div><button class="secondary" data-pin-toggle="'+esc(p.code)+'" data-enabled="'+p.enabled+'">'+(p.enabled?'Disable':'Enable')+'</button><button class="danger" data-pin-delete="'+esc(p.code)+'">Delete</button></div>';
+ }).join(''):'<p>No PINs created yet.</p>';
+ $('pinList').querySelectorAll('[data-pin-toggle]').forEach(b=>b.onclick=async()=>{const {error}=await db.from('access_codes').update({enabled:b.dataset.enabled!=='true'}).eq('code',b.dataset.pinToggle);message('pinMsg',error?'Update failed: '+error.message:'PIN status updated.');if(!error)await loadAccessCodes()});
+ $('pinList').querySelectorAll('[data-pin-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this PIN and its device activations?'))return;const {error}=await db.from('access_codes').delete().eq('code',b.dataset.pinDelete);message('pinMsg',error?'Delete failed: '+error.message:'PIN deleted.');if(!error)await loadAccessCodes()});
+}
+$('createPin').onclick=async()=>{
+ const note=$('pinNote').value.trim(),max=parseInt($('pinDevices').value,10),raw=$('pinExpiry').value;
+ if(!Number.isInteger(max)||max<1||max>20){message('pinMsg','Maximum devices must be between 1 and 20.');return}
+ let code='';
+ try{
+  const bytes=new Uint32Array(1);crypto.getRandomValues(bytes);code=String(bytes[0]%1000000).padStart(6,'0');
+  const row={code,note,enabled:true,max_devices:max,expires_at:raw?new Date(raw).toISOString():null};
+  const {error}=await db.from('access_codes').insert(row);
+  if(error){message('pinMsg',error.code==='23505'?'PIN collision. Please generate another.':'Could not create PIN: '+error.message);return}
+  message('pinMsg','New PIN: '+code+' — copy it and give it to the user. It will not be hidden in this admin list.');
+  $('pinNote').value='';$('pinExpiry').value='';await loadAccessCodes();
+ }catch(e){message('pinMsg','Could not create PIN: '+e.message)}
+};
+$('refreshPins').onclick=loadAccessCodes;
+
+async function loadSources(){
+ const {data,error}=await db.from('source_catalog').select('*').neq('type','CloudStream repository').order('name');
+ if(error){message('appmsg','Could not load sources: '+error.message);return}
  $('count').textContent=data.length+' sources';
- $('list').innerHTML=data.length?data.map(s=>`<div class="item"><div class="row"><strong>${escapeHtml(s.name)}</strong><span class="status">${s.enabled?'Enabled':'Disabled'}</span></div><div class="small">${escapeHtml(s.category)} • ${escapeHtml(s.type)}</div><div class="small">${escapeHtml(s.url)}</div><div class="actions">${readOnly?'':`<button class="secondary" data-edit="${s.id}">Edit</button><button class="secondary" data-toggle="${s.id}" data-enabled="${s.enabled}">${s.enabled?'Disable':'Enable'}</button><button class="danger" data-delete="${s.id}">Delete</button>`}</div></div>`).join(''):'<p>No sources yet. Add your first authorised source above.</p>';
- $('list').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editSource(data.find(s=>s.id===b.dataset.edit)));
- $('list').querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>toggleSource(b.dataset.toggle,b.dataset.enabled==='true'));
- $('list').querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>deleteSource(b.dataset.delete));
+ $('list').innerHTML=data.length?data.map(s=>`<div class="item"><div class="grow"><strong>${esc(s.name)}</strong> <span class="small">${esc(s.category)} • ${esc(s.type)} • ${s.enabled?'Enabled':'Disabled'}</span><div class="small">${esc(s.url)}</div></div><button class="secondary" data-edit="${s.id}">Edit</button><button class="secondary" data-toggle="${s.id}" data-enabled="${s.enabled}">${s.enabled?'Disable':'Enable'}</button><button class="danger" data-delete="${s.id}">Delete</button></div>`).join(''):'<p>No sources yet.</p>';
+ $('list').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const s=data.find(x=>x.id===b.dataset.edit);$('editid').value=s.id;$('name').value=s.name;$('url').value=s.url;$('type').value=s.type;$('category').value=s.category||'General';$('cancel').classList.remove('hidden')});
+ $('list').querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async()=>{await db.from('source_catalog').update({enabled:b.dataset.enabled!=='true',updated_at:new Date().toISOString()}).eq('id',b.dataset.toggle);await loadSources()});
+ $('list').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this source? Its uploaded playlist file is removed too.'))return;const s=data.find(x=>x.id===b.dataset.delete);const del=await db.from('source_catalog').delete().eq('id',b.dataset.delete);if(del.error){message('appmsg','Delete failed: '+del.error.message);return}const marker='/storage/v1/object/public/playlists/';const at=s&&s.url.indexOf(marker);if(at>0){await db.storage.from('playlists').remove([decodeURIComponent(s.url.slice(at+marker.length))])}await loadSources()});
 }
-function editSource(s){$('editid').value=s.id;$('name').value=s.name;$('url').value=s.url;$('type').value=s.type;$('category').value=s.category||'General';$('formtitle').textContent='Edit source';$('cancel').classList.remove('hidden')}
-function clearForm(){$('editid').value='';$('name').value='';$('url').value='';$('category').value='';$('type').value='M3U / M3U8';$('formtitle').textContent='Add a source';$('cancel').classList.add('hidden')}
+function clearForm(){$('editid').value='';$('name').value='';$('url').value='';$('category').value='Telugu';$('type').value='M3U / M3U8';$('cancel').classList.add('hidden')}
 $('cancel').onclick=clearForm;
 $('save').onclick=async()=>{
- const id=$('editid').value,name=$('name').value.trim(),url=$('url').value.trim(),type=$('type').value,category=$('category').value.trim()||'General';
+ const id=$('editid').value,name=$('name').value.trim(),url=$('url').value.trim();
+ if(!url&&$('m3uFile').files[0]){await uploadM3u();return}
  if(!name||!url.startsWith('https://')){message('appmsg','Enter a source name and a valid HTTPS URL.');return}
- const row={name,url,type,category,updated_at:new Date().toISOString()};
- const result=id?await db.from('source_catalog').update(row).eq('id',id):await db.from('source_catalog').insert(row);
- if(result.error){message('appmsg','Save failed: '+result.error.message);return}
- message('appmsg','Source saved. Refresh the app Source Manager to retrieve the update.');clearForm();await loadSources(false);
+ const row={name,url,type:$('type').value,category:$('category').value||'General',updated_at:new Date().toISOString()};
+ const r=id?await db.from('source_catalog').update(row).eq('id',id):await db.from('source_catalog').insert(row);
+ if(r.error){message('appmsg','Save failed: '+r.error.message);return}
+ message('appmsg','Source saved.');clearForm();await loadSources();
 };
-async function toggleSource(id,enabled){const {error}=await db.from('source_catalog').update({enabled:!enabled,updated_at:new Date().toISOString()}).eq('id',id);message('appmsg',error?'Update failed: '+error.message:'Source status updated.');await loadSources(false)}
-async function deleteSource(id){if(!confirm('Delete this source?'))return;const {error}=await db.from('source_catalog').delete().eq('id',id);message('appmsg',error?'Delete failed: '+error.message:'Source deleted.');await loadSources(false)}
-$('reload').onclick=()=>loadSources(false);
+$('saveUpd').onclick=async()=>{
+ const row={version_code:parseInt($('uCode').value,10),version_name:$('uName').value.trim(),apk_url:$('uUrl').value.trim(),notes:$('uNotes').value.trim()};
+ if(!row.version_code||!row.version_name||!row.apk_url.startsWith('https://')){message('updInfo','Enter a version code, version name and an HTTPS APK link.');return}
+ const {error}=await db.from('app_updates').upsert(row,{onConflict:'version_code'});
+ message('updInfo',error?'Save failed: '+error.message:'Saved update '+row.version_name+'. Apps will now offer it.');
+};
+const LANG_CATEGORIES=['Telugu','Hindi','English','Tamil','Kannada','Malayalam','Sports'];
+const validateM3u=text=>{
+ if(!/^\s*#EXTM3U/i.test(text))return 'Not a valid playlist: the file must start with #EXTM3U.';
+ const lines=text.split(/\r?\n/).map(l=>l.trim());
+ const streams=lines.filter(l=>/^https?:\/\//i.test(l)).length;
+ if(!lines.some(l=>/^#EXTINF/i.test(l))||streams===0)return 'Not a valid playlist: no #EXTINF entries with stream URLs were found.';
+ return null;
+};
+const uploadM3u=async()=>{
+ const file=$('m3uFile').files[0],name=$('name').value.trim(),category=$('category').value;
+ if(!file||!name){message('appmsg','Choose a file and enter a Source name.');return}
+ if(!LANG_CATEGORIES.includes(category)){message('appmsg','Playlists must use one of: '+LANG_CATEGORIES.join(', ')+'.');return}
+ if(!/\.m3u8?$/i.test(file.name)){message('appmsg','Only .m3u and .m3u8 files are accepted.');return}
+ if(file.size>5*1024*1024){message('appmsg','Playlist is larger than 5 MB.');return}
+ const text=await file.text();const bad=validateM3u(text);
+ if(bad){message('appmsg',bad);return}
+ const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ if(!slug){message('appmsg','Use letters or numbers in the Source name.');return}
+ const ext=/\.m3u8$/i.test(file.name)?'m3u8':'m3u';
+ const path=category+'/'+slug+'.'+ext;
+ const existing=await db.from('source_catalog').select('id,url').eq('type','M3U / M3U8').eq('category',category).ilike('name',name.replace(/[%_]/g,m=>'\\'+m));
+ if(existing.error){message('appmsg','Could not check for duplicates: '+existing.error.message);return}
+ const row=existing.data[0];
+ if(row&&!confirm('A '+category+' playlist named "'+name+'" already exists. Replace it?'))return;
+ message('appmsg','Uploading…');
+ const up=await db.storage.from('playlists').upload(path,new Blob([text],{type:'application/x-mpegurl'}),{contentType:'application/x-mpegurl',upsert:!!row});
+ if(up.error){message('appmsg','Upload failed: '+up.error.message+(/exists/i.test(up.error.message)?' (a file with this name already exists in '+category+'/)':''));return}
+ const url=db.storage.from('playlists').getPublicUrl(path).data.publicUrl;
+ const data={name,url,type:'M3U / M3U8',category,enabled:true,updated_at:new Date().toISOString()};
+ const r=row?await db.from('source_catalog').update(data).eq('id',row.id):await db.from('source_catalog').insert(data);
+ if(r.error){if(!row)await db.storage.from('playlists').remove([path]);message('appmsg','Could not register the playlist (file upload rolled back): '+r.error.message);return}
+ message('appmsg','Playlist saved in '+category+'/ and enabled. The app will list its channels.');$('m3uFile').value='';clearForm();await loadSources();
+};$('uploadM3u').onclick=uploadM3u;
 $('signin').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});message('authmsg',error?error.message:'Signed in.');if(!error)await showSession()};
-$('signup').onclick=async()=>{const {data,error}=await db.auth.signUp({email:$('email').value,password:$('password').value});message('authmsg',error?error.message:(data.session?'Account created.':'Account created. Check your email to confirm, then sign in.'))};
-$('signout').onclick=async()=>{await db.auth.signOut();clearForm();await showSession()};
+$('signout').onclick=async()=>{await db.auth.signOut();await showSession()};
 db.auth.onAuthStateChange(()=>showSession());showSession();
 </script></body></html>
