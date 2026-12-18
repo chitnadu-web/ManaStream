@@ -38,7 +38,7 @@ import java.util.Locale
 
 private const val TELUGU_PLAYLIST_URL = "https://iptv-org.github.io/iptv/languages/tel.m3u"
 
-private data class TvChannel(val name: String, val streamUrl: String, val logo: String = "", val group: String = "Telugu", val source: String = "Playlist", val tvgId: String = "")
+private data class TvChannel(val name: String, val streamUrl: String, val logo: String = "", val group: String = "Telugu", val source: String = "Playlist", val tvgId: String = "", val sourceCategory: String = "General")
 private data class EpgProgramme(val title: String, val start: Long, val stop: Long)
 private data class EpgFeed(val name: String, val url: String)
 
@@ -113,7 +113,7 @@ private suspend fun loadEpg(context: android.content.Context): Map<String, List<
     }
     result.mapValues { (_, programmes) -> programmes.sortedBy { it.start } }
 }
-private data class PlaylistSource(val name: String, val url: String)
+private data class PlaylistSource(val name: String, val url: String, val category: String = "General")
 
 private suspend fun fetchPlaylist(source: PlaylistSource): List<TvChannel> = withContext(Dispatchers.IO) {
     var connection: HttpURLConnection? = null
@@ -145,7 +145,7 @@ private fun parseM3uLines(lines: List<String>, source: PlaylistSource): List<TvC
                 pendingGroup = groupRegex.find(value)?.groupValues?.getOrNull(1)?.ifBlank { source.name } ?: source.name
                 pendingId = idRegex.find(value)?.groupValues?.getOrNull(1).orEmpty()
             } else if (pendingName != null && value.isNotEmpty() && !value.startsWith("#")) {
-                if (value.startsWith("https://", true) || value.startsWith("http://", true)) channels.add(TvChannel(pendingName!!, value, pendingLogo, pendingGroup, source.name, pendingId))
+                if (value.startsWith("https://", true) || value.startsWith("http://", true)) channels.add(TvChannel(pendingName!!, value, pendingLogo, pendingGroup, source.name, pendingId, source.category))
                 pendingName = null; pendingLogo = ""; pendingGroup = source.name; pendingId = ""
             }
         }
@@ -167,7 +167,7 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
             if (row.optString("type") == "M3U / M3U8") {
                 val url = row.optString("url").trim()
                 if (url.startsWith("https://", true) || url.startsWith("http://", true))
-                    sources += PlaylistSource(row.optString("name").ifBlank { "Local playlist" }, url)
+                    sources += PlaylistSource(row.optString("name").ifBlank { "Local playlist" }, url, row.optString("category", "General"))
             }
         }
     } catch (e: Exception) { errors += "Saved playlists: " + (e.message ?: "could not read") }
@@ -188,7 +188,7 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
             val row = array.optJSONObject(i) ?: continue
             val url = row.optString("url").trim()
             if (url.startsWith("https://", true) || url.startsWith("http://", true))
-                sources += PlaylistSource(row.optString("name").ifBlank { "Backend playlist" }, url)
+                sources += PlaylistSource(row.optString("name").ifBlank { "Backend playlist" }, url, row.optString("category", "General"))
         }
     } catch (e: Exception) { errors += "Backend playlist catalogue: " + (e.message ?: "unavailable") }
     finally { connection?.disconnect() }
@@ -275,7 +275,9 @@ fun ChannelBrowserScreen() {
         }
     }
     val filtered = channels.filter {
-        it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true)
+        !it.sourceCategory.trim().equals("sports", ignoreCase = true) &&
+            !it.sourceCategory.trim().equals("live sports", ignoreCase = true) &&
+            (it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true))
     }
 
     if (fullScreen && selected != null) {
