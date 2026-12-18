@@ -6,6 +6,8 @@ internal object AppPrefs {
     private fun prefs(context: Context) = context.getSharedPreferences("vinodham", Context.MODE_PRIVATE)
 
     fun accessCode(context: Context): String? = prefs(context).getString("access_code", null)
+    fun profileName(context: Context): String? = prefs(context).getString("profile_name", null)
+    fun saveProfileName(context: Context, value: String) = prefs(context).edit().putString("profile_name", value.trim()).apply()
     fun lastAccessOk(context: Context): Long = prefs(context).getLong("access_ok_at", 0L)
     fun saveAccess(context: Context, code: String) =
         prefs(context).edit().putString("access_code", code).putLong("access_ok_at", System.currentTimeMillis()).apply()
