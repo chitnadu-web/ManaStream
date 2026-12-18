@@ -156,56 +156,62 @@ private fun parseM3uLines(lines: List<String>, source: PlaylistSource): List<TvC
         return channels
 }
 
-private fun importedPlaylistDir(context: android.content.Context) =
-    java.io.File(context.filesDir, "playlists").apply { mkdirs() }
+private val playlistCategories = listOf("Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam", "Sports")
 
 private suspend fun loadAllChannels(context: android.content.Context): Pair<List<TvChannel>, List<String>> = withContext(Dispatchers.IO) {
     val sources = mutableListOf<PlaylistSource>()
     val errors = mutableListOf<String>()
-    // Sources added inside the app are always loaded; backend-managed sources are merged when available.
-    try {
-        val raw = context.getSharedPreferences("vinodham_sources", android.content.Context.MODE_PRIVATE).getString("sources", null)
-        val saved = org.json.JSONArray(raw ?: "[]")
-        for (i in 0 until saved.length()) {
-            val row = saved.optJSONObject(i) ?: continue
-            if (row.optString("type") == "M3U / M3U8") {
-                val url = row.optString("url").trim()
-                if (url.startsWith("https://", true) || url.startsWith("http://", true))
-                    sources += PlaylistSource(row.optString("name").ifBlank { "Local playlist" }, url, row.optString("category", "General"))
+    for (category in playlistCategories) {
+        var connection: HttpURLConnection? = null
+        try {
+            val endpoint = URL("${BuildConfig.SUPABASE_URL}/storage/v1/object/list/playlists")
+            connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; doOutput = true; connectTimeout = 12000; readTimeout = 20000
+                setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+                setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}")
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Accept", "application/json")
             }
-        }
-    } catch (e: Exception) { errors += "Saved playlists: " + (e.message ?: "could not read") }
+            val request = org.json.JSONObject().put("prefix", "$category/").put("limit", 100).put("offset", 0)
+            connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("Storage HTTP $code")
+            val rows = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+            for (i in 0 until rows.length()) {
+                val name = rows.optJSONObject(i)?.optString("name").orEmpty()
+                if (!name.endsWith(".m3u", true) && !name.endsWith(".m3u8", true)) continue
+                val objectPath = java.net.URLEncoder.encode("$category/$name", "UTF-8").replace("+", "%20").replace("%2F", "/")
+                sources += PlaylistSource(name.substringBeforeLast('.'), "${BuildConfig.SUPABASE_URL}/storage/v1/object/public/playlists/$objectPath", category)
+            }
+        } catch (e: Exception) {
+            errors += "$category storage: ${e.message ?: "unavailable"}"
+        } finally { connection?.disconnect() }
+    }
 
-    var connection: HttpURLConnection? = null
+    var catalogue: HttpURLConnection? = null
     try {
         val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type,category&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
-        connection = (endpoint.openConnection() as HttpURLConnection).apply {
+        catalogue = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 12000; readTimeout = 20000
             setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}")
             setRequestProperty("Accept", "application/json")
         }
-        val code = connection.responseCode
-        if (code !in 200..299) throw IllegalStateException("Backend HTTP $code")
-        val array = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-        for (i in 0 until array.length()) {
-            val row = array.optJSONObject(i) ?: continue
+        val code = catalogue.responseCode
+        if (code !in 200..299) throw IllegalStateException("Catalogue HTTP $code")
+        val rows = org.json.JSONArray(catalogue.inputStream.bufferedReader().use { it.readText() })
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val category = row.optString("category").trim()
             val url = row.optString("url").trim()
-            if (url.startsWith("https://", true) || url.startsWith("http://", true))
-                sources += PlaylistSource(row.optString("name").ifBlank { "Backend playlist" }, url, row.optString("category", "General"))
+            if (category in playlistCategories && url.startsWith("https://", true))
+                sources += PlaylistSource(row.optString("name").ifBlank { "Playlist" }, url, category)
         }
-    } catch (e: Exception) { errors += "Backend playlist catalogue: " + (e.message ?: "unavailable") }
-    finally { connection?.disconnect() }
+    } catch (e: Exception) {
+        errors += "Supabase catalogue: ${e.message ?: "unavailable"}"
+    } finally { catalogue?.disconnect() }
 
-    val imported = mutableListOf<TvChannel>()
-    importedPlaylistDir(context).listFiles { f -> f.extension.equals("m3u", true) || f.extension.equals("m3u8", true) }?.forEach { file ->
-        try { imported += parseM3uLines(file.readLines(), PlaylistSource(file.nameWithoutExtension, file.toURI().toString(), file.nameWithoutExtension.substringBefore("_", "General").replaceFirstChar { it.uppercase() })) }
-        catch (e: Exception) { errors += file.name + ": " + (e.message ?: "could not read") }
-    }
-
-    if (sources.isEmpty() && imported.isEmpty()) return@withContext emptyList<TvChannel>() to (errors + "Import an M3U file or paste a playlist link to add channels.")
     val all = mutableListOf<TvChannel>()
-    all += imported
     for (source in sources.distinctBy { it.url }) {
         try { all += fetchPlaylist(source) }
         catch (e: Exception) { errors += source.name + ": " + (e.message ?: "could not load") }
@@ -213,14 +219,13 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
     all.distinctBy { it.name + "|" + it.streamUrl } to errors
 }
 @Composable
-fun ChannelBrowserScreen() {
+fun ChannelBrowserScreen(initialCategory: String = "All") {
     var channels by remember { mutableStateOf<List<TvChannel>>(emptyList()) }
     var epg by remember { mutableStateOf<Map<String, List<EpgProgramme>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("All") }
-    var importCategory by remember { mutableStateOf("Telugu") }
+    var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
     var selected by remember { mutableStateOf<TvChannel?>(null) }
     var fullScreen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -255,35 +260,16 @@ fun ChannelBrowserScreen() {
             if (channels.isEmpty()) error = if (sourceErrors.isEmpty()) "No channel entries were found." else sourceErrors.joinToString(" • ")
             else if (sourceErrors.isNotEmpty()) error = "Some playlists could not load: " + sourceErrors.joinToString(" • ")
         } catch (e: Exception) {
-            error = e.message ?: "Unable to load the Telugu playlist."
+            error = e.message ?: "Unable to load playlists from Supabase."
         } finally {
             loading = false
         }
     }
 
     LaunchedEffect(Unit) { refresh() }
-    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: throw IllegalStateException("Could not open the file")
-                    parseM3uLines(text.lines(), PlaylistSource("import", "file", importCategory)).ifEmpty { throw IllegalStateException("No channels found in that file") }
-                    val name = (uri.lastPathSegment ?: "playlist").substringAfterLast('/').substringBeforeLast('.').replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "playlist" }
-                    java.io.File(importedPlaylistDir(context), "${importCategory.lowercase()}_$name.m3u").writeText(text)
-                }
-                refresh()
-            } catch (e: Exception) {
-                error = "Import failed: " + (e.message ?: "invalid file")
-            }
-        }
-    }
     val filtered = channels.filter {
-        !it.sourceCategory.trim().equals("sports", ignoreCase = true) &&
-            !it.sourceCategory.trim().equals("live sports", ignoreCase = true) &&
-            (selectedCategory == "All" || it.sourceCategory.equals(selectedCategory, ignoreCase = true)) && (it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true))
+        (selectedCategory == "All" || it.sourceCategory.equals(selectedCategory, ignoreCase = true)) &&
+            (it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true))
     }
 
     if (fullScreen && selected != null) {
@@ -304,27 +290,21 @@ fun ChannelBrowserScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("VINODHAM  /  ON AIR", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                     Text("The live\nchannel guide.", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, lineHeight = 38.sp)
-                    Text("${channels.size} channels from your saved playlists", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("${channels.size} channels from Supabase playlists", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("Import M3U", color = Aqua) }
                     OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
                         Text(if (loading) "Loading…" else "↻ Refresh", color = Aqua)
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("All", "Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam").forEach { category ->
-                    Surface(color = if (selectedCategory == category) Aqua else SurfaceDark, shape = RoundedCornerShape(24.dp), modifier = Modifier.clickable { selectedCategory = category }) {
-                        Text(category, color = if (selectedCategory == category) Night else Color.White, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Import as", color = Muted, style = MaterialTheme.typography.labelSmall)
-                listOf("Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam").forEach { category ->
-                    Surface(color = if (importCategory == category) Aqua else SurfaceDark, shape = RoundedCornerShape(24.dp), modifier = Modifier.clickable { importCategory = category }) {
-                        Text(category, color = if (importCategory == category) Night else Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelSmall)
+            val availableCategories = playlistCategories.filter { category -> channels.any { it.sourceCategory.equals(category, ignoreCase = true) } }
+            if (availableCategories.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf("All") + availableCategories).forEach { category ->
+                        Surface(color = if (selectedCategory == category) Aqua else SurfaceDark, shape = RoundedCornerShape(24.dp), modifier = Modifier.clickable { selectedCategory = category }) {
+                            Text(category, color = if (selectedCategory == category) Night else Color.White, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
