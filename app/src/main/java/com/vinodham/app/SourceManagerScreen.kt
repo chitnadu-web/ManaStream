@@ -133,7 +133,11 @@ fun SourceManagerScreen() {
                 OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("HTTPS source URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("M3U / M3U8", "CloudStream repository", "JSON catalogue", "XMLTV EPG").forEach { option ->
-                        NavChip(option, type == option) { type = option }
+                        FilterChip(
+                            selected = type == option,
+                            onClick = { type = option },
+                            label = { Text(option) }
+                        )
                     }
                 }
                 Button(onClick = {
@@ -196,18 +200,3 @@ fun SourceManagerScreen() {
     }
 }
 
-@Composable
-private fun NavChip(label: String, active: Boolean, onClick: () -> Unit) {
-    Surface(
-        color = if (active) Aqua else SurfaceRaised,
-        shape = RoundedCornerShape(30.dp),
-        modifier = Modifier.clickable { onClick() }
-    ) {
-        Text(
-            label,
-            color = if (active) Night else Color.White,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
