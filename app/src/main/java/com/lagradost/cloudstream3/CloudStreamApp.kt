@@ -33,7 +33,7 @@ class CloudStreamApp {
             get() = _context?.get()
             set(value) {
                 _context = WeakReference(value)
-                setContext(WeakReference(value))
+                if (value != null) setContext(WeakReference<Any>(value))
             }
 
         fun <T : Any> getKeyClass(path: String, valueType: Class<T>): T? {
