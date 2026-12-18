@@ -289,11 +289,11 @@ fun ChannelBrowserScreen() {
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
         val wideLayout = maxWidth >= 850.dp
-        Column(Modifier.fillMaxSize().padding(if (wideLayout) 24.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = if (wideLayout) 26.dp else 18.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("LIVE TELEVISION", color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Text("Live TV channels", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                    Text("VINODHAM  /  ON AIR", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                    Text("The live\nchannel guide.", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, lineHeight = 38.sp)
                     Text("${channels.size} channels from your saved playlists", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -351,12 +351,12 @@ private fun ChannelList(
     modifier: Modifier = Modifier,
     epg: Map<String, List<EpgProgramme>> = emptyMap()
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("CHANNEL GUIDE", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             Text("${channels.size} results", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             items(channels, key = { it.streamUrl }) { channel ->
                 val active = selected?.streamUrl == channel.streamUrl
                 Surface(
@@ -370,8 +370,8 @@ private fun ChannelList(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                            Text(channel.group, color = Muted, style = MaterialTheme.typography.labelSmall)
+                            Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                            Text(channel.group, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                             val now = System.currentTimeMillis()
                             val schedule = epg[channel.tvgId].orEmpty()
                             val current = schedule.firstOrNull { it.start <= now && it.stop > now }
