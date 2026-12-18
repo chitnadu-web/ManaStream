@@ -1,6 +1,7 @@
 package com.vinodham.app
 
 import android.os.Bundle
+import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +95,7 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun VinodhamApp() {
     var selected by remember { mutableStateOf("Home") }
+    val isTelevision = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Aqua, onPrimary = Night, background = Night,
@@ -100,7 +103,12 @@ fun VinodhamApp() {
         )
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
-            if (maxWidth < 700.dp) {
+            if (isTelevision) {
+                Column(Modifier.fillMaxSize()) {
+                    TvTopNavigation(selected = selected, onSelect = { selected = it }, onSearch = { selected = "Movies" })
+                    MainPanel(selected, Modifier.weight(1f).fillMaxWidth(), true) { selected = it }
+                }
+            } else if (maxWidth < 700.dp) {
                 Column(Modifier.fillMaxSize()) {
                     BrandHeader(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
@@ -151,6 +159,51 @@ private fun BrandHeader(modifier: Modifier = Modifier, onSearch: () -> Unit) {
 }
 
 @Composable
+private fun TvTopNavigation(selected: String, onSelect: (String) -> Unit, onSearch: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFF101714)).padding(horizontal = 28.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BrandHeader(Modifier.width(230.dp), onSearch = onSearch)
+        Spacer(Modifier.width(20.dp))
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            navItems.forEach { item ->
+                val active = selected == item.label
+                if (active) {
+                    Button(
+                        onClick = { onSelect(item.label) },
+                        modifier = Modifier.heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Aqua, contentColor = Night),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+                    ) {
+                        Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(item.label, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { onSelect(item.label) },
+                        modifier = Modifier.heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Paper),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+                    ) {
+                        Icon(item.icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = Muted)
+                        Spacer(Modifier.width(8.dp))
+                        Text(item.label, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SideNavItem(item: NavItem, active: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 3.dp)
@@ -193,9 +246,9 @@ private fun BottomNavigation(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate: (String) -> Unit) {
+private fun MainPanel(selected: String, modifier: Modifier = Modifier, tvMode: Boolean = false, navigate: (String) -> Unit) {
     when (selected) {
-        "Home" -> HomeScreen(modifier, navigate)
+        "Home" -> HomeScreen(modifier, navigate, tvMode)
         "Live TV" -> InstalledProviderTabs("Live TV") { ChannelBrowserScreen() }
         "Movies" -> InstalledProviderTabs("Movies") { BackendMediaScreen("MOVIE") }
         "Series" -> InstalledProviderTabs("Series") { BackendMediaScreen("SERIES") }
@@ -209,7 +262,7 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit) {
+private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit, tvMode: Boolean = false) {
     var backendItems by remember { mutableStateOf<List<BackendMedia>>(emptyList()) }
     val context = LocalContext.current
     LaunchedEffect(Unit) {
@@ -229,8 +282,8 @@ private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit
         verticalArrangement = Arrangement.spacedBy(28.dp),
         contentPadding = PaddingValues(top = 10.dp, bottom = 34.dp)
     ) {
-        item { EditorialIntro() }
-        item { FeaturePanel(featured, navigate) }
+        if (!tvMode) item { EditorialIntro() }
+        item { FeaturePanel(featured, navigate, tvMode) }
         item { DiscoveryStrip(navigate) }
         if (channels.isNotEmpty()) item { ChannelSpotlight(channels.take(12), navigate) }
         if (movies.isNotEmpty()) item { PosterRow("Movies worth your time", "CURATED FOR YOU", movies.take(24), "Movies") { navigate("Movies") } }
@@ -255,9 +308,9 @@ private fun EditorialIntro() {
 }
 
 @Composable
-private fun FeaturePanel(featured: BackendMedia?, navigate: (String) -> Unit) {
+private fun FeaturePanel(featured: BackendMedia?, navigate: (String) -> Unit, tvMode: Boolean = false) {
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(380.dp)
+        Modifier.fillMaxWidth().padding(horizontal = if (tvMode) 32.dp else 18.dp).height(if (tvMode) 440.dp else 380.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF38443B), Color(0xFF202A25), Color(0xFF111815))))
     ) {
