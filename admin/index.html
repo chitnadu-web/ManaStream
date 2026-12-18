@@ -76,7 +76,7 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
 <div><label>Source name</label><input id="name"></div>
 <div><label>Source URL (HTTPS)</label><input id="url" type="url"></div>
 <div><label>Type</label><select id="type"><option>M3U / M3U8</option><option>JSON catalogue</option><option>XMLTV EPG</option></select></div>
-<div><label>Category</label><input id="category" placeholder="Telugu, News, General…"></div>
+<div><label>Category</label><select id="category"><option>Telugu</option><option>Hindi</option><option>English</option><option>Tamil</option><option>Kannada</option><option>Malayalam</option><option>Sports</option><option>General</option></select></div>
 </div>
 <div class="grid"><div><label>Or upload an M3U / M3U8 file (stored in Supabase, uses Name + Category above)</label><input id="m3uFile" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"></div></div>
 <div class="actions"><button id="uploadM3u" class="secondary">Upload file and add as source</button></div>
@@ -191,15 +191,15 @@ async function loadSources(){
  $('list').innerHTML=data.length?data.map(s=>`<div class="item"><div class="grow"><strong>${esc(s.name)}</strong> <span class="small">${esc(s.category)} • ${esc(s.type)} • ${s.enabled?'Enabled':'Disabled'}</span><div class="small">${esc(s.url)}</div></div><button class="secondary" data-edit="${s.id}">Edit</button><button class="secondary" data-toggle="${s.id}" data-enabled="${s.enabled}">${s.enabled?'Disable':'Enable'}</button><button class="danger" data-delete="${s.id}">Delete</button></div>`).join(''):'<p>No sources yet.</p>';
  $('list').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const s=data.find(x=>x.id===b.dataset.edit);$('editid').value=s.id;$('name').value=s.name;$('url').value=s.url;$('type').value=s.type;$('category').value=s.category||'General';$('cancel').classList.remove('hidden')});
  $('list').querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async()=>{await db.from('source_catalog').update({enabled:b.dataset.enabled!=='true',updated_at:new Date().toISOString()}).eq('id',b.dataset.toggle);await loadSources()});
- $('list').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this source?'))return;await db.from('source_catalog').delete().eq('id',b.dataset.delete);await loadSources()});
+ $('list').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this source? Its uploaded playlist file is removed too.'))return;const s=data.find(x=>x.id===b.dataset.delete);const del=await db.from('source_catalog').delete().eq('id',b.dataset.delete);if(del.error){message('appmsg','Delete failed: '+del.error.message);return}const marker='/storage/v1/object/public/playlists/';const at=s&&s.url.indexOf(marker);if(at>0){await db.storage.from('playlists').remove([decodeURIComponent(s.url.slice(at+marker.length))])}await loadSources()});
 }
-function clearForm(){$('editid').value='';$('name').value='';$('url').value='';$('category').value='';$('type').value='M3U / M3U8';$('cancel').classList.add('hidden')}
+function clearForm(){$('editid').value='';$('name').value='';$('url').value='';$('category').value='Telugu';$('type').value='M3U / M3U8';$('cancel').classList.add('hidden')}
 $('cancel').onclick=clearForm;
 $('save').onclick=async()=>{
  const id=$('editid').value,name=$('name').value.trim(),url=$('url').value.trim();
  if(!url&&$('m3uFile').files[0]){await uploadM3u();return}
  if(!name||!url.startsWith('https://')){message('appmsg','Enter a source name and a valid HTTPS URL.');return}
- const row={name,url,type:$('type').value,category:$('category').value.trim()||'General',updated_at:new Date().toISOString()};
+ const row={name,url,type:$('type').value,category:$('category').value||'General',updated_at:new Date().toISOString()};
  const r=id?await db.from('source_catalog').update(row).eq('id',id):await db.from('source_catalog').insert(row);
  if(r.error){message('appmsg','Save failed: '+r.error.message);return}
  message('appmsg','Source saved.');clearForm();await loadSources();
@@ -210,19 +210,39 @@ $('saveUpd').onclick=async()=>{
  const {error}=await db.from('app_updates').upsert(row,{onConflict:'version_code'});
  message('updInfo',error?'Save failed: '+error.message:'Saved update '+row.version_name+'. Apps will now offer it.');
 };
-const uploadM3u=async()=>{
- const file=$('m3uFile').files[0],name=$('name').value.trim();
- if(!file||!name){message('appmsg','Choose a file and enter a Source name.');return}
- const path=Date.now()+'-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.m3u';
- message('appmsg','Uploading…');
- const up=await db.storage.from('playlists').upload(path,file,{contentType:'application/x-mpegurl',upsert:true});
- if(up.error){message('appmsg','Upload failed: '+up.error.message+' (run migration 009 in Supabase first)');return}
- const url=db.storage.from('playlists').getPublicUrl(path).data.publicUrl;
- const r=await db.from('source_catalog').insert({name,url,type:'M3U / M3U8',category:$('category').value.trim()||'General',updated_at:new Date().toISOString()});
- if(r.error){message('appmsg','Saved file but could not add source: '+r.error.message);return}
- message('appmsg','Playlist uploaded and added. The app will list its channels.');$('m3uFile').value='';clearForm();await loadSources();
+const LANG_CATEGORIES=['Telugu','Hindi','English','Tamil','Kannada','Malayalam','Sports'];
+const validateM3u=text=>{
+ if(!/^\s*#EXTM3U/i.test(text))return 'Not a valid playlist: the file must start with #EXTM3U.';
+ const lines=text.split(/\r?\n/).map(l=>l.trim());
+ const streams=lines.filter(l=>/^https?:\/\//i.test(l)).length;
+ if(!lines.some(l=>/^#EXTINF/i.test(l))||streams===0)return 'Not a valid playlist: no #EXTINF entries with stream URLs were found.';
+ return null;
 };
-$('uploadM3u').onclick=uploadM3u;
+const uploadM3u=async()=>{
+ const file=$('m3uFile').files[0],name=$('name').value.trim(),category=$('category').value;
+ if(!file||!name){message('appmsg','Choose a file and enter a Source name.');return}
+ if(!LANG_CATEGORIES.includes(category)){message('appmsg','Playlists must use one of: '+LANG_CATEGORIES.join(', ')+'.');return}
+ if(!/\.m3u8?$/i.test(file.name)){message('appmsg','Only .m3u and .m3u8 files are accepted.');return}
+ if(file.size>5*1024*1024){message('appmsg','Playlist is larger than 5 MB.');return}
+ const text=await file.text();const bad=validateM3u(text);
+ if(bad){message('appmsg',bad);return}
+ const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ if(!slug){message('appmsg','Use letters or numbers in the Source name.');return}
+ const ext=/\.m3u8$/i.test(file.name)?'m3u8':'m3u';
+ const path=category+'/'+slug+'.'+ext;
+ const existing=await db.from('source_catalog').select('id,url').eq('type','M3U / M3U8').eq('category',category).ilike('name',name.replace(/[%_]/g,m=>'\\'+m));
+ if(existing.error){message('appmsg','Could not check for duplicates: '+existing.error.message);return}
+ const row=existing.data[0];
+ if(row&&!confirm('A '+category+' playlist named "'+name+'" already exists. Replace it?'))return;
+ message('appmsg','Uploading…');
+ const up=await db.storage.from('playlists').upload(path,new Blob([text],{type:'application/x-mpegurl'}),{contentType:'application/x-mpegurl',upsert:!!row});
+ if(up.error){message('appmsg','Upload failed: '+up.error.message+(/exists/i.test(up.error.message)?' (a file with this name already exists in '+category+'/)':''));return}
+ const url=db.storage.from('playlists').getPublicUrl(path).data.publicUrl;
+ const data={name,url,type:'M3U / M3U8',category,enabled:true,updated_at:new Date().toISOString()};
+ const r=row?await db.from('source_catalog').update(data).eq('id',row.id):await db.from('source_catalog').insert(data);
+ if(r.error){if(!row)await db.storage.from('playlists').remove([path]);message('appmsg','Could not register the playlist (file upload rolled back): '+r.error.message);return}
+ message('appmsg','Playlist saved in '+category+'/ and enabled. The app will list its channels.');$('m3uFile').value='';clearForm();await loadSources();
+};$('uploadM3u').onclick=uploadM3u;
 $('signin').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});message('authmsg',error?error.message:'Signed in.');if(!error)await showSession()};
 $('signout').onclick=async()=>{await db.auth.signOut();await showSession()};
 db.auth.onAuthStateChange(()=>showSession());showSession();

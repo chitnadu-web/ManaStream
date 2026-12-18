@@ -42,7 +42,7 @@ import java.util.Locale
 
 private const val TELUGU_PLAYLIST_URL = "https://iptv-org.github.io/iptv/languages/tel.m3u"
 
-private data class TvChannel(val name: String, val streamUrl: String, val logo: String = "", val group: String = "Telugu", val source: String = "Playlist", val tvgId: String = "", val sourceCategory: String = "General")
+internal data class TvChannel(val name: String, val streamUrl: String, val logo: String = "", val group: String = "Telugu", val source: String = "Playlist", val tvgId: String = "", val sourceCategory: String = "General")
 private data class EpgProgramme(val title: String, val start: Long, val stop: Long)
 private data class EpgFeed(val name: String, val url: String)
 
@@ -117,7 +117,7 @@ private suspend fun loadEpg(context: android.content.Context): Map<String, List<
     }
     result.mapValues { (_, programmes) -> programmes.sortedBy { it.start } }
 }
-private data class PlaylistSource(val name: String, val url: String, val category: String = "General")
+internal data class PlaylistSource(val name: String, val url: String, val category: String = "General")
 
 private suspend fun fetchPlaylist(source: PlaylistSource): List<TvChannel> = withContext(Dispatchers.IO) {
     var connection: HttpURLConnection? = null
@@ -134,7 +134,7 @@ private suspend fun fetchPlaylist(source: PlaylistSource): List<TvChannel> = wit
     } finally { connection?.disconnect() }
 }
 
-private fun parseM3uLines(lines: List<String>, source: PlaylistSource): List<TvChannel> {
+internal fun parseM3uLines(lines: List<String>, source: PlaylistSource): List<TvChannel> {
         if (lines.none { it.trim().startsWith("#EXTM3U", true) }) throw IllegalStateException("Not a valid M3U playlist")
         val channels = mutableListOf<TvChannel>()
         var pendingName: String? = null; var pendingLogo = ""; var pendingGroup = source.name; var pendingId = ""
@@ -156,41 +156,28 @@ private fun parseM3uLines(lines: List<String>, source: PlaylistSource): List<TvC
         return channels
 }
 
-private val playlistCategories = listOf("Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam", "Sports")
+internal val playlistCategories = listOf("Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam", "Sports")
+
+/** Enabled playlists registered in `source_catalog` are the only source of truth; unknown categories are ignored. */
+internal fun parsePlaylistCatalog(json: String): List<PlaylistSource> {
+    val rows = org.json.JSONArray(json)
+    val result = mutableListOf<PlaylistSource>()
+    for (i in 0 until rows.length()) {
+        val row = rows.optJSONObject(i) ?: continue
+        if (row.has("enabled") && !row.optBoolean("enabled", true)) continue
+        val category = playlistCategories.firstOrNull { it.equals(row.optString("category").trim(), ignoreCase = true) } ?: continue
+        val url = row.optString("url").trim()
+        if (url.startsWith("https://", true)) result += PlaylistSource(row.optString("name").ifBlank { "Playlist" }, url, category)
+    }
+    return result
+}
 
 private suspend fun loadAllChannels(context: android.content.Context): Pair<List<TvChannel>, List<String>> = withContext(Dispatchers.IO) {
     val sources = mutableListOf<PlaylistSource>()
     val errors = mutableListOf<String>()
-    for (category in playlistCategories) {
-        var connection: HttpURLConnection? = null
-        try {
-            val endpoint = URL("${BuildConfig.SUPABASE_URL}/storage/v1/object/list/playlists")
-            connection = (endpoint.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"; doOutput = true; connectTimeout = 12000; readTimeout = 20000
-                setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
-                setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_PUBLISHABLE_KEY}")
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("Accept", "application/json")
-            }
-            val request = org.json.JSONObject().put("prefix", "$category/").put("limit", 100).put("offset", 0)
-            connection.outputStream.use { it.write(request.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            if (code !in 200..299) throw IllegalStateException("Storage HTTP $code")
-            val rows = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            for (i in 0 until rows.length()) {
-                val name = rows.optJSONObject(i)?.optString("name").orEmpty()
-                if (!name.endsWith(".m3u", true) && !name.endsWith(".m3u8", true)) continue
-                val objectPath = java.net.URLEncoder.encode("$category/$name", "UTF-8").replace("+", "%20").replace("%2F", "/")
-                sources += PlaylistSource(name.substringBeforeLast('.'), "${BuildConfig.SUPABASE_URL}/storage/v1/object/public/playlists/$objectPath", category)
-            }
-        } catch (e: Exception) {
-            errors += "$category storage: ${e.message ?: "unavailable"}"
-        } finally { connection?.disconnect() }
-    }
-
     var catalogue: HttpURLConnection? = null
     try {
-        val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type,category&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
+        val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type,category,enabled&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
         catalogue = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 12000; readTimeout = 20000
             setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
@@ -199,14 +186,8 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
         }
         val code = catalogue.responseCode
         if (code !in 200..299) throw IllegalStateException("Catalogue HTTP $code")
-        val rows = org.json.JSONArray(catalogue.inputStream.bufferedReader().use { it.readText() })
-        for (i in 0 until rows.length()) {
-            val row = rows.optJSONObject(i) ?: continue
-            val category = row.optString("category").trim()
-            val url = row.optString("url").trim()
-            if (category in playlistCategories && url.startsWith("https://", true))
-                sources += PlaylistSource(row.optString("name").ifBlank { "Playlist" }, url, category)
-        }
+        sources += parsePlaylistCatalog(catalogue.inputStream.bufferedReader().use { it.readText() })
+
     } catch (e: Exception) {
         errors += "Supabase catalogue: ${e.message ?: "unavailable"}"
     } finally { catalogue?.disconnect() }
@@ -219,7 +200,7 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
     all.distinctBy { it.name + "|" + it.streamUrl } to errors
 }
 @Composable
-fun ChannelBrowserScreen(initialCategory: String = "All") {
+fun ChannelBrowserScreen(initialCategory: String = "All", lockCategory: Boolean = false) {
     var channels by remember { mutableStateOf<List<TvChannel>>(emptyList()) }
     var epg by remember { mutableStateOf<Map<String, List<EpgProgramme>>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
@@ -299,7 +280,7 @@ fun ChannelBrowserScreen(initialCategory: String = "All") {
                 }
             }
             val availableCategories = playlistCategories.filter { category -> channels.any { it.sourceCategory.equals(category, ignoreCase = true) } }
-            if (availableCategories.isNotEmpty()) {
+            if (!lockCategory && availableCategories.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (listOf("All") + availableCategories).forEach { category ->
                         Surface(color = if (selectedCategory == category) Aqua else SurfaceDark, shape = RoundedCornerShape(24.dp), modifier = Modifier.clickable { selectedCategory = category }) {
@@ -319,6 +300,13 @@ fun ChannelBrowserScreen(initialCategory: String = "All") {
             )
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
             error?.let { Text(it, color = Color(0xFFFF9B75), style = MaterialTheme.typography.bodySmall) }
+            if (!loading && filtered.isEmpty() && query.isBlank()) {
+                Text(
+                    if (selectedCategory == "All") "No live playlists are available yet. Ask your admin to upload one."
+                    else "No $selectedCategory playlists yet. Anything an admin uploads for $selectedCategory will appear here.",
+                    color = Muted, style = MaterialTheme.typography.bodyMedium
+                )
+            }
 
             if (wideLayout) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
