@@ -81,7 +81,7 @@ class MainActivity : AppCompatActivity() {
                         onDismissRequest = { crashFile.delete(); crash = null },
                         confirmButton = { TextButton(onClick = { crashFile.delete(); crash = null }) { Text("Close") } },
                         title = { Text("App crashed last time") },
-                        text = { Text(text.take(1500), style = MaterialTheme.typography.bodySmall, modifier = Modifier.verticalScroll(rememberScrollState())) }
+                        text = { Text(text.take(1500), style = MaterialTheme.typography.bodySmall) }
                     )
                 }
             }

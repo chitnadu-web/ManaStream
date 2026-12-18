@@ -15,13 +15,17 @@ object M3uParser {
             when {
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
                     title = line.substringAfterLast(',').ifBlank { "Untitled channel" }
-                    group = Regex("group-title=\\\"([^\\\"]*)\\\"").find(line)?.groupValues?.get(1)
-                    logoLanguage = Regex("tvg-language=\\\"([^\\\"]*)\\\"").find(line)?.groupValues?.get(1)
+                    group = Regex("""group-title="([^"]*)"""").find(line)?.groupValues?.get(1)
+                    logoLanguage = Regex("""tvg-language="([^"]*)"""").find(line)?.groupValues?.get(1)
                 }
                 line.isNotBlank() && !line.startsWith("#") && (line.startsWith("https://") || line.startsWith("http://")) -> {
+                    val kind = when {
+                        group?.contains("sport", true) == true -> MediaKind.SPORTS
+                        else -> MediaKind.LIVE_TV
+                    }
                     result += MediaItem(
                         id = line.hashCode().toString(), title = title, streamUrl = line,
-                        kind = if (group?.contains("sport", true) == true) MediaKind.SPORTS else MediaKind.LIVE_TV,
+                        kind = kind,
                         language = logoLanguage, category = group
                     )
                     title = "Untitled channel"; group = null; logoLanguage = null

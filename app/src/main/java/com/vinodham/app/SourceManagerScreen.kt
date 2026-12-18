@@ -133,7 +133,11 @@ fun SourceManagerScreen() {
                 OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("HTTPS source URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("M3U / M3U8", "CloudStream repository", "JSON catalogue", "XMLTV EPG").forEach { option ->
-                        NavChip(option, type == option) { type = option }
+                        FilterChip(
+                            selected = type == option,
+                            onClick = { type = option },
+                            label = { Text(option) }
+                        )
                     }
                 }
                 Button(onClick = {
@@ -195,3 +199,4 @@ fun SourceManagerScreen() {
 
     }
 }
+

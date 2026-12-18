@@ -217,7 +217,6 @@ fun VinodhamPlayer(
                     BarAction("▭", "Resize · ${resizeModes[resizeIndex].first}") { resizeIndex = (resizeIndex + 1) % resizeModes.size; touch++ }
                     if (sourceLabels.size > 1 && onPickSource != null) BarAction("☰", "Source") { showSources = true }
                     BarAction("▮▮▮", "Tracks") { showTracks = true }
-                    onToggleFullScreen?.let { toggle -> BarAction("⛶", if (embedded) "Full screen" else "Exit full screen") { toggle() } }
                 }
             }
         }
