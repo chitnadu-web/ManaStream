@@ -12,6 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -155,25 +157,25 @@ fun BackendMediaScreen(kind: String) {
     LaunchedEffect(kind) { refresh() }
     val filtered = items.filter { it.title.contains(query, true) || it.group.contains(query, true) || it.language.contains(query, true) }
 
-    Column(Modifier.fillMaxSize().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(Night).padding(horizontal = 22.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column {
-                Text(kind.replace("_", " "), color = Aqua, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                Text(if (selected == null) "Browse your library" else selected!!.title, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                Text("${items.size} titles", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("VINODHAM  /  ${kind.replace("_", " ")}", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                Text(if (selected == null) "Stories worth\nsettling into." else selected!!.title, color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, lineHeight = 38.sp)
+                Text("${items.size} titles  ·  Discover something new", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
                 Text(if (loading) "Loading…" else "Refresh", color = Aqua)
             }
         }
-        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search") })
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Search your collection") }, placeholder = { Text("Title, category or language") }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Aqua, cursorColor = Aqua, focusedLabelColor = Aqua))
         if (selected != null) {
-            ChannelPlayer(selected!!.streamUrl, selected!!.title, Modifier.fillMaxWidth().height(230.dp))
+            ChannelPlayer(selected!!.streamUrl, selected!!.title, Modifier.fillMaxWidth().height(250.dp).padding(bottom = 4.dp))
             TextButton(onClick = { selected = null }) { Text("Back to catalogue", color = Aqua) }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
         error?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             items(filtered, key = { it.streamUrl }) { media ->
                 Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable { selected = media }) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
