@@ -19,6 +19,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -241,6 +243,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
     var titles by remember { mutableStateOf<List<ProviderTitle>>(emptyList()) }
     var m3uItems by remember { mutableStateOf<List<BackendMedia>>(emptyList()) }
     var selectedM3u by remember { mutableStateOf<BackendMedia?>(null) }
+    var chooser by remember { mutableStateOf<CatalogEntry?>(null) }
     var query by remember { mutableStateOf("") }
     var language by remember { mutableStateOf("All") }
     var loading by remember { mutableStateOf(true) }
@@ -330,7 +333,8 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
             }
             providers = loaded.distinctBy(::providerIdentity)
             loadCatalogue()
-            if (failures.isNotEmpty()) status += "\n" + failures.joinToString("\n")
+            failures.forEach { android.util.Log.w("Catalogue", "Plugin load failed: $it") }
+            if (failures.isNotEmpty() && !status.contains("unavailable")) status += "Some sources are unavailable right now; showing everything else."
         } catch (failure: Throwable) {
             status = "Could not load approved $tab providers: ${failure.message ?: failure.javaClass.simpleName}"
             loading = false
@@ -363,10 +367,10 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("$tab • All sources", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tab, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = query, onValueChange = { query = it }, label = { Text("Search all providers") },
+                    value = query, onValueChange = { query = it }, label = { Text("Search $tab") },
                     singleLine = true, modifier = Modifier.weight(1f)
                 )
                 Button(enabled = !loading && query.isNotBlank(), onClick = { loadCatalogue(query.trim()) }) { Text("Search") }
@@ -380,16 +384,67 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
         if (status.isNotBlank()) Text(status, color = Color(0xFFFFB000), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-        val visible = titles.filter {
-            (language == "All" || titleLanguage(it) == language) &&
-                (query.isBlank() || it.item.name.contains(query, true) || it.api.name.contains(query, true))
+        val tabKind = when (tab) { "Movies" -> MediaKind.MOVIE; "Series" -> MediaKind.SERIES; "Sports" -> MediaKind.SPORTS; else -> MediaKind.LIVE_TV }
+        val entries = remember(titles, m3uItems, tab) {
+            CatalogMerger.merge(
+                titles.map { t ->
+                    CatalogEntry(
+                        key = titleIdentity(t), title = t.item.name, poster = t.item.posterUrl, kind = tabKind,
+                        language = titleLanguage(t).takeIf { it != "Other" }, year = CatalogMerger.extractYear(t.item.name),
+                        sources = listOf(SourceLink(providerIdentity(t.api), SourceType.CLOUDSTREAM, t.item.url))
+                    )
+                } + m3uItems.map { m ->
+                    CatalogEntry(
+                        key = m.streamUrl, title = m.title, poster = m.logo.takeIf { it.isNotBlank() }, kind = tabKind,
+                        language = movieLanguage(m), year = CatalogMerger.extractYear(m.title),
+                        sources = listOf(SourceLink(m.source, SourceType.M3U, m.streamUrl))
+                    )
+                }
+            )
         }
-        val visibleM3u = m3uItems.filter { media ->
-            val languageMatches = language == "All" || movieLanguage(media) == language
-            val queryMatches = query.isBlank() || media.title.contains(query, true) ||
-                media.group.contains(query, true) || media.language.contains(query, true) || media.source.contains(query, true)
-            languageMatches && queryMatches
+        val visible = entries.filter {
+            (language == "All" || it.language == language) && (query.isBlank() || it.title.contains(query, true))
         }
+
+        fun openSource(entry: CatalogEntry, link: SourceLink) {
+            if (link.type == SourceType.M3U) {
+                selectedM3u = m3uItems.firstOrNull { it.streamUrl == link.ref }
+                return
+            }
+            val api = providers.firstOrNull { providerIdentity(it) == link.sourceId } ?: return
+            scope.launch {
+                loading = true
+                try {
+                    val loaded = withContext(Dispatchers.IO) { api.load(link.ref) }
+                    when (loaded) {
+                        is MovieLoadResponse -> target = api to PlayTarget(loaded.name, loaded.dataUrl)
+                        is LiveStreamLoadResponse -> target = api to PlayTarget(loaded.name, loaded.dataUrl)
+                        else -> { detail = loaded; detailApi = api }
+                    }
+                } catch (failure: Throwable) {
+                    android.util.Log.w("Catalogue", "Source ${link.sourceId} failed for ${entry.title}", failure)
+                    status = if (entry.sources.size > 1) "That version could not be opened. Try another." else "This title could not be opened."
+                    if (entry.sources.size > 1) chooser = entry
+                } finally { loading = false }
+            }
+        }
+
+        chooser?.let { entry ->
+            AlertDialog(
+                onDismissRequest = { chooser = null },
+                title = { Text(entry.title) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        entry.sources.forEachIndexed { index, link ->
+                            OutlinedButton(onClick = { chooser = null; openSource(entry, link) }, modifier = Modifier.fillMaxWidth()) { Text("Version ${index + 1}") }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { TextButton(onClick = { chooser = null }) { Text("Cancel") } }
+            )
+        }
+
         if (providers.isNotEmpty() || m3uItems.isNotEmpty()) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(132.dp),
@@ -398,59 +453,30 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(visible, key = { "cloudstream:" + titleIdentity(it) }) { entry ->
+                items(visible, key = { it.key }) { entry ->
                     Column(Modifier.clickable {
-                        scope.launch {
-                            loading = true
-                            try {
-                                val loaded = withContext(Dispatchers.IO) { entry.api.load(entry.item.url) }
-                                when (loaded) {
-                                    is MovieLoadResponse -> target = entry.api to PlayTarget(loaded.name, loaded.dataUrl)
-                                    is LiveStreamLoadResponse -> target = entry.api to PlayTarget(loaded.name, loaded.dataUrl)
-                                    else -> { detail = loaded; detailApi = entry.api }
-                                }
-                            } catch (failure: Throwable) {
-                                status = "${entry.api.name}: ${failure.message ?: "Unable to load title"}"
-                            } finally { loading = false }
-                        }
+                        if (entry.sources.size == 1) openSource(entry, entry.sources[0]) else chooser = entry
                     }) {
                         Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
-                            AsyncImage(model = entry.item.posterUrl, contentDescription = entry.item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        }
-                        Text(entry.item.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
-                        Text(entry.api.name, color = Aqua, maxLines = 1, style = MaterialTheme.typography.labelSmall)
-                        val detected = titleLanguage(entry)
-                        if (detected != "Other") Text(detected, color = Muted, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                items(visibleM3u, key = { "m3u:" + it.title + "|" + it.streamUrl }) { media ->
-                    Column(Modifier.fillMaxWidth().clickable { selectedM3u = media }) {
-                        Surface(
-                            color = SurfaceDark,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                        ) {
-                            if (media.logo.isNotBlank()) {
-                                AsyncImage(model = media.logo, contentDescription = media.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            if (!entry.poster.isNullOrBlank()) {
+                                AsyncImage(model = entry.poster, contentDescription = entry.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             } else {
                                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                     Text("V", color = Aqua, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
                                 }
                             }
                         }
-                        Text(media.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
-                        Text("M3U • " + media.source, color = Aqua, maxLines = 1, style = MaterialTheme.typography.labelSmall)
-                        val detected = movieLanguage(media)
-                        if (detected != "Other") Text(detected, color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Text(entry.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                        val meta = listOfNotNull(entry.year?.toString(), entry.language).joinToString(" • ")
+                        if (meta.isNotBlank()) Text(meta, color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         } else {
             androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                Text(if (loading) "Loading approved sources…" else "No titles available from the selected sources.", color = Muted)
+                Text(if (loading) "Loading…" else "No titles available yet.", color = Muted)
             }
-        }
-        detail?.let { loaded ->
+        }        detail?.let { loaded ->
             Column(Modifier.fillMaxWidth().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { detail = null; detailApi = null }) { Text("Close", color = Aqua) }
                 Text(loaded.name, color = Color.White, style = MaterialTheme.typography.titleLarge)

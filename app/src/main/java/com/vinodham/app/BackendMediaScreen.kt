@@ -52,23 +52,8 @@ internal fun movieLanguage(media: BackendMedia): String {
     }
 }
 
-private fun classifyPlaylistEntry(sourceCategory: String, group: String, title: String, metadata: String): String {
-    val category = sourceCategory.trim().lowercase()
-    when (category) {
-        "sports", "sport", "live sports", "sports tv" -> return "SPORTS"
-        "telugu", "hindi", "english", "tamil", "kannada", "malayalam" -> return "LIVE_TV"
-        "movies", "movie", "films", "film", "vod" -> return "MOVIE"
-        "series", "web series", "shows" -> return "SERIES"
-        "live tv", "livetv", "television", "general" -> return "LIVE_TV"
-    }
-    val haystack = "$group $title $metadata".lowercase()
-    return when {
-        Regex("""\\b(sports?|cricket|football|soccer|tennis|live events?)\\b""").containsMatchIn(haystack) -> "SPORTS"
-        Regex("""\\b(series|web series|tv show|season|episode|s\\d{1,2}e\\d{1,2})\\b""").containsMatchIn(haystack) -> "SERIES"
-        Regex("""\\b(movies?|films?|vod|cinema)\\b""").containsMatchIn(haystack) -> "MOVIE"
-        else -> "LIVE_TV"
-    }
-}
+private fun classifyPlaylistEntry(sourceCategory: String, group: String, title: String, streamUrl: String): String =
+    com.vinodham.app.data.ContentClassifier.classify(sourceCategory, group, title, streamUrl).name
 
 private suspend fun fetchEnabledPlaylists(context: Context): List<BackendPlaylist> = withContext(Dispatchers.IO) {
     val collected = mutableListOf<BackendPlaylist>()
@@ -140,7 +125,7 @@ internal suspend fun loadBackendMedia(context: Context): List<BackendMedia> = wi
                     metadata = line
                 } else if (title.isNotBlank() && line.isNotBlank() && !line.startsWith("#")) {
                     if (line.startsWith("https://", true) || line.startsWith("http://", true)) {
-                        val kind = classifyPlaylistEntry(playlist.category, group, title, metadata)
+                        val kind = classifyPlaylistEntry(playlist.category, group, title, line)
                         result += BackendMedia(title, line, group, logo, language, playlist.name, kind)
                     }
                     title = ""

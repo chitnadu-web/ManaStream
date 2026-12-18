@@ -1,6 +1,6 @@
 package com.vinodham.app.model
 
-enum class MediaKind { LIVE_TV, MOVIE, SPORTS }
+enum class MediaKind { LIVE_TV, MOVIE, SERIES, SPORTS }
 
 data class MediaItem(
     val id: String,
@@ -9,6 +9,7 @@ data class MediaItem(
     val kind: MediaKind,
     val language: String? = null,
     val category: String? = null,
+    val logo: String? = null,
     val isAuthorisedSource: Boolean = false
 )
 
