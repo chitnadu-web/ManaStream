@@ -20,8 +20,18 @@ android {
         applicationId = "com.akashavani.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = build
+        versionName = "0.1.$build"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("vinodham.jks")
+            storePassword = "vinodham-ks"
+            keyAlias = "vinodham"
+            keyPassword = "vinodham-ks"
+        }
     }
 
     buildFeatures {

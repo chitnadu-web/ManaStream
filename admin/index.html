@@ -55,6 +55,13 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
 </div>
 
 <div class="panel">
+<h3>App update</h3>
+<p class="small">Publish the newest build so the app offers "Update now" in Settings.</p>
+<div id="updInfo" class="notice">Loading latest build…</div>
+<div class="actions"><button id="publishUpd" class="hidden">Publish to app</button></div>
+</div>
+
+<div class="panel">
 <h3 id="formtitle">M3U / playlist sources</h3>
 <input id="editid" type="hidden">
 <div class="grid">
@@ -101,7 +108,29 @@ async function showSession(){
  $('who').textContent=(session.user.email||'Signed in')+(isAdmin?'':' (not an admin yet)');
  if(!isAdmin){message('csMsg','This account is not an administrator yet, so it cannot add plugins.');$('check').disabled=true;$('save').disabled=true;return}
  $('check').disabled=false;$('save').disabled=false;
- await loadAdded();await loadSources();
+ await loadAdded();await loadSources();await loadUpdate();
+}
+
+let latestBuild=null;
+async function loadUpdate(){
+ $('publishUpd').classList.add('hidden');
+ try{
+  const r=await getJson('https://api.github.com/repos/chitnadu-web/ManaStream/releases/latest');
+  const asset=(r.assets||[]).find(a=>a.name.endsWith('.apk'));
+  const code=parseInt(String(r.tag_name).replace(/\D/g,''),10);
+  if(!asset||!code)throw new Error('No APK found in the latest release.');
+  latestBuild={version_code:code,version_name:'0.1.'+code,apk_url:asset.browser_download_url,notes:r.name||''};
+  const {data}=await db.from('app_updates').select('version_code').order('version_code',{ascending:false}).limit(1);
+  const live=data&&data[0]?data[0].version_code:0;
+  if(live>=code){message('updInfo','Latest build '+latestBuild.version_name+' is already published to the app.');return}
+  message('updInfo','New build '+latestBuild.version_name+' is ready (app currently offers '+(live||'nothing')+').');
+  $('publishUpd').classList.remove('hidden');
+ }catch(e){message('updInfo','Could not read latest build: '+e.message)}
+}
+$('publishUpd').onclick=async()=>{
+ const {error}=await db.from('app_updates').upsert(latestBuild,{onConflict:'version_code'});
+ message('updInfo',error?'Publish failed: '+error.message:'Published '+latestBuild.version_name+'. Apps will now offer the update.');
+ if(!error)$('publishUpd').classList.add('hidden');
 }
 
 $('check').onclick=async()=>{
