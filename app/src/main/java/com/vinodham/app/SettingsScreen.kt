@@ -164,7 +164,7 @@ private fun SettingsContent(modifier: Modifier = Modifier) {
 
     LaunchedEffect(Unit) { check() }
 
-    Column(modifier.verticalScroll(rememberScrollState()).background(Night).padding(horizontal = 24.dp, vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).background(Night).padding(horizontal = 24.dp, vertical = 30.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text("YOUR EXPERIENCE", color = Aqua, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)
         Text("Make it yours.", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.headlineLarge)
 
@@ -275,7 +275,7 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChang
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(14.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, color = Aqua, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         content()
     }
