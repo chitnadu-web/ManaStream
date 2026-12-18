@@ -402,7 +402,7 @@ private fun ChannelList(
 }
 
 @Composable
-fun ChannelPlayer(
+internal fun ChannelPlayer(
     streamUrl: String,
     title: String = "",
     modifier: Modifier = Modifier,
