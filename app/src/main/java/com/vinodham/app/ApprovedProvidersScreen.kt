@@ -333,25 +333,21 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (tab == "Movies" || tab == "Series") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("$tab • All approved providers", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = query, onValueChange = { query = it }, label = { Text("Search all providers") },
-                        singleLine = true, modifier = Modifier.weight(1f)
-                    )
-                    Button(enabled = !loading && query.isNotBlank(), onClick = { loadCatalogue(query.trim()) }) { Text("Search") }
-                }
-                Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    catalogueLanguages.forEach { option ->
-                        if (language == option) Button(onClick = { language = option }) { Text(option) }
-                        else OutlinedButton(onClick = { language = option }) { Text(option) }
-                    }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("$tab • All approved providers", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, label = { Text("Search all providers") },
+                    singleLine = true, modifier = Modifier.weight(1f)
+                )
+                Button(enabled = !loading && query.isNotBlank(), onClick = { loadCatalogue(query.trim()) }) { Text("Search") }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                catalogueLanguages.forEach { option ->
+                    if (language == option) Button(onClick = { language = option }) { Text(option) }
+                    else OutlinedButton(onClick = { language = option }) { Text(option) }
                 }
             }
-        } else {
-            Text("$tab • Combined providers", color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
         if (status.isNotBlank()) Text(status, color = Color(0xFFFFB000), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
