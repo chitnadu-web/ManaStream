@@ -105,13 +105,14 @@ fun VinodhamApp() {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
             if (isTelevision) {
                 Column(Modifier.fillMaxSize()) {
-                    TvTopNavigation(selected = selected, onSelect = { selected = it }, onSearch = { selected = "Movies" })
+                    TvTopNavigation(selected = selected, profileName = AppPrefs.profileName(LocalContext.current).orEmpty(), onSelect = { selected = it }, onSearch = { selected = "Movies" })
                     MainPanel(selected, Modifier.weight(1f).fillMaxWidth(), true) { selected = it }
                 }
             } else if (maxWidth < 700.dp) {
                 Column(Modifier.fillMaxSize()) {
                     BrandHeader(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                        profileName = AppPrefs.profileName(LocalContext.current).orEmpty(),
                         onSearch = { selected = "Movies" }
                     )
                     MainPanel(selected, Modifier.weight(1f).fillMaxWidth()) { selected = it }
@@ -124,7 +125,7 @@ fun VinodhamApp() {
                             .background(Color(0xFF101714))
                             .padding(horizontal = 16.dp, vertical = 22.dp)
                     ) {
-                        BrandHeader(Modifier.padding(start = 8.dp, bottom = 30.dp), onSearch = { selected = "Movies" })
+                        BrandHeader(Modifier.padding(start = 8.dp, bottom = 30.dp), profileName = AppPrefs.profileName(LocalContext.current).orEmpty(), onSearch = { selected = "Movies" })
                         Text("YOUR SPACE", color = Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, bottom = 12.dp))
                         navItems.forEach { item ->
                             SideNavItem(item, selected == item.label) { selected = item.label }
@@ -140,7 +141,7 @@ fun VinodhamApp() {
 }
 
 @Composable
-private fun BrandHeader(modifier: Modifier = Modifier, onSearch: () -> Unit) {
+private fun BrandHeader(modifier: Modifier = Modifier, profileName: String = "", onSearch: () -> Unit) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Image(
             painterResource(R.drawable.vinodham_logo),
@@ -150,7 +151,7 @@ private fun BrandHeader(modifier: Modifier = Modifier, onSearch: () -> Unit) {
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text("VINODHAM", color = Paper, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium, letterSpacing = 2.2.sp)
-            Text("CINEMA, YOUR WAY", color = Muted, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.4.sp)
+            Text(if (profileName.isBlank()) "CINEMA, YOUR WAY" else "PROFILE: $profileName", color = Muted, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onSearch) {
             Icon(Icons.Filled.Search, contentDescription = "Search movies and channels", tint = Paper)
@@ -159,12 +160,12 @@ private fun BrandHeader(modifier: Modifier = Modifier, onSearch: () -> Unit) {
 }
 
 @Composable
-private fun TvTopNavigation(selected: String, onSelect: (String) -> Unit, onSearch: () -> Unit) {
+private fun TvTopNavigation(selected: String, profileName: String = "", onSelect: (String) -> Unit, onSearch: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Color(0xFF101714)).padding(horizontal = 28.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        BrandHeader(Modifier.width(230.dp), onSearch = onSearch)
+        BrandHeader(Modifier.width(230.dp), profileName = profileName, onSearch = onSearch)
         Spacer(Modifier.width(20.dp))
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()),
