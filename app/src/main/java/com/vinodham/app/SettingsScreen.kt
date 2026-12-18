@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.vinodham.app.data.ApprovedPluginCatalog
 import kotlinx.coroutines.Dispatchers
@@ -164,7 +165,8 @@ private fun SettingsContent(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { check() }
 
     Column(modifier.verticalScroll(rememberScrollState()).background(Night).padding(horizontal = 24.dp, vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("YOUR EXPERIENCE", color = Aqua, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)\n        Text("Make it yours.", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.headlineLarge)
+        Text("YOUR EXPERIENCE", color = Aqua, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)
+        Text("Make it yours.", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.headlineLarge)
 
         SettingsCard("App update") {
             Text("Installed: ${BuildConfig.VERSION_NAME}", color = Muted)
