@@ -65,7 +65,7 @@ fun AccessGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var unlocked by remember { mutableStateOf(false) }
-    var checking by remember { mutableStateOf(AppPrefs.accessCode(context) != null) }
+    var checking by remember { mutableStateOf(AppPrefs.accessCode(context) != null && !AppPrefs.profileName(context).isNullOrBlank()) }
     var message by remember { mutableStateOf("") }
     var input by remember { mutableStateOf(AppPrefs.accessCode(context).orEmpty()) }
     var profileName by remember { mutableStateOf(AppPrefs.profileName(context).orEmpty()) }
