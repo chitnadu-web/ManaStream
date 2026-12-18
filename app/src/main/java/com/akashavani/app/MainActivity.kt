@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
@@ -52,7 +51,6 @@ private val navItems = listOf(
     NavItem("Movies", Icons.Filled.Movie),
     NavItem("Series", Icons.Filled.Tv),
     NavItem("Sports", Icons.Filled.SportsSoccer),
-    NavItem("Sources", Icons.Filled.Link),
     NavItem("My List", Icons.Filled.Bookmark)
 )
 
@@ -132,7 +130,6 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
         "Providers" -> ApprovedProvidersScreen()
         "Repositories" -> CloudStreamRepositoryScreen()
         "Extensions" -> ExtensionsScreen(onInstalled = navigate)
-        "Sources" -> SourceManagerScreen()
         "My List" -> DetailScreen("My List", "Your saved channels, films and series will appear here.", listOf("Favourites", "Watch history"))
         else -> DetailScreen(selected, "Your content will appear here when supported sources are connected.", emptyList())
     }
@@ -227,7 +224,7 @@ private fun DetailScreen(title: String, description: String, categories: List<St
                 Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(item, color = Color.White, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text("›", color = Aqua, style = MaterialTheme.typography.titleLarge)
+                    Text("â€º", color = Aqua, style = MaterialTheme.typography.titleLarge)
                 }
             }
         }
