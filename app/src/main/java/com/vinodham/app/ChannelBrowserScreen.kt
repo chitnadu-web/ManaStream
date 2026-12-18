@@ -195,7 +195,7 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
 
     val imported = mutableListOf<TvChannel>()
     importedPlaylistDir(context).listFiles { f -> f.extension.equals("m3u", true) || f.extension.equals("m3u8", true) }?.forEach { file ->
-        try { imported += parseM3uLines(file.readLines(), PlaylistSource(file.nameWithoutExtension, file.toURI().toString())) }
+        try { imported += parseM3uLines(file.readLines(), PlaylistSource(file.nameWithoutExtension, file.toURI().toString(), file.nameWithoutExtension.substringBefore("_", "General").replaceFirstChar { it.uppercase() })) }
         catch (e: Exception) { errors += file.name + ": " + (e.message ?: "could not read") }
     }
 
@@ -215,6 +215,8 @@ fun ChannelBrowserScreen() {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
+    var importCategory by remember { mutableStateOf("Telugu") }
     var selected by remember { mutableStateOf<TvChannel?>(null) }
     var fullScreen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -264,9 +266,9 @@ fun ChannelBrowserScreen() {
                 withContext(Dispatchers.IO) {
                     val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                         ?: throw IllegalStateException("Could not open the file")
-                    parseM3uLines(text.lines(), PlaylistSource("import", "file")).ifEmpty { throw IllegalStateException("No channels found in that file") }
+                    parseM3uLines(text.lines(), PlaylistSource("import", "file", importCategory)).ifEmpty { throw IllegalStateException("No channels found in that file") }
                     val name = (uri.lastPathSegment ?: "playlist").substringAfterLast('/').substringBeforeLast('.').replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "playlist" }
-                    java.io.File(importedPlaylistDir(context), "$name.m3u").writeText(text)
+                    java.io.File(importedPlaylistDir(context), "${importCategory.lowercase()}_$name.m3u").writeText(text)
                 }
                 refresh()
             } catch (e: Exception) {
@@ -277,7 +279,7 @@ fun ChannelBrowserScreen() {
     val filtered = channels.filter {
         !it.sourceCategory.trim().equals("sports", ignoreCase = true) &&
             !it.sourceCategory.trim().equals("live sports", ignoreCase = true) &&
-            (it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true))
+            (selectedCategory == "All" || it.sourceCategory.equals(selectedCategory, ignoreCase = true)) && (it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true))
     }
 
     if (fullScreen && selected != null) {
@@ -304,6 +306,21 @@ fun ChannelBrowserScreen() {
                     OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("Import M3U", color = Aqua) }
                     OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
                         Text(if (loading) "Loading…" else "↻ Refresh", color = Aqua)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("All", "Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam").forEach { category ->
+                    Surface(color = if (selectedCategory == category) Aqua else SurfaceDark, shape = RoundedCornerShape(24.dp), modifier = Modifier.clickable { selectedCategory = category }) {
+                        Text(category, color = if (selectedCategory == category) Night else Color.White, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Import as", color = Muted, style = MaterialTheme.typography.labelSmall)
+                listOf("Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam").forEach { category ->
+                    Surface(color = if (importCategory == category) Aqua else SurfaceDark, shape = RoundedCornerShape(24.dp), modifier = Modifier.clickable { importCategory = category }) {
+                        Text(category, color = if (importCategory == category) Night else Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
