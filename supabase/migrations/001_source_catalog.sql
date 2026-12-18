@@ -1,4 +1,4 @@
--- Akashavani remote source catalogue
+-- Vinodham remote source catalogue
 -- Run this migration in the Supabase SQL Editor for project nwktssfkyqtxgqmthpwe.
 
 create table if not exists public.source_catalog (

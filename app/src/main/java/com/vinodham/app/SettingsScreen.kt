@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import android.content.Intent
 import android.net.Uri
@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.akashavani.app.data.ApprovedPluginCatalog
+import com.vinodham.app.data.ApprovedPluginCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

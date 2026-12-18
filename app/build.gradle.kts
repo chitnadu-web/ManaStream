@@ -11,13 +11,13 @@ val copyCloudStreamLicense by tasks.registering(Copy::class) {
 }
 
 android {
-    namespace = "com.akashavani.app"
+    namespace = "com.vinodham.app"
     compileSdk = 35
 
     defaultConfig {
         buildConfigField("String", "SUPABASE_URL", "\"https://nwktssfkyqtxgqmthpwe.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_5N8VegFrTnU5_BHBWXt7bQ_9EhIWvd9\"")
-        applicationId = "com.akashavani.app"
+        applicationId = "com.vinodham.app"
         minSdk = 23
         targetSdk = 35
         val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1

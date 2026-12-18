@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
@@ -46,7 +46,7 @@ private fun classifyPlaylistEntry(group: String, title: String, metadata: String
 private suspend fun fetchEnabledPlaylists(context: Context): List<BackendPlaylist> = withContext(Dispatchers.IO) {
     val collected = mutableListOf<BackendPlaylist>()
     try {
-        val raw = context.getSharedPreferences("akashavani_sources", Context.MODE_PRIVATE).getString("sources", null)
+        val raw = context.getSharedPreferences("vinodham_sources", Context.MODE_PRIVATE).getString("sources", null)
         val saved = org.json.JSONArray(raw ?: "[]")
         for (i in 0 until saved.length()) {
             val row = saved.optJSONObject(i) ?: continue
@@ -92,7 +92,7 @@ internal suspend fun loadBackendMedia(context: Context): List<BackendMedia> = wi
                 connectTimeout = 15000
                 readTimeout = 25000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Akashavani/1.0")
+                setRequestProperty("User-Agent", "Vinodham/1.0")
                 setRequestProperty("Accept", "application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*")
             }
             if (connection.responseCode !in 200..299) continue

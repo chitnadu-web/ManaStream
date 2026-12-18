@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,10 +42,10 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
-import com.akashavani.app.data.ApprovedPlugin
-import com.akashavani.app.data.ApprovedPluginCatalog
-import com.akashavani.app.data.CloudStreamPluginLoader
-import com.akashavani.app.data.CloudStreamRuntime
+import com.vinodham.app.data.ApprovedPlugin
+import com.vinodham.app.data.ApprovedPluginCatalog
+import com.vinodham.app.data.CloudStreamPluginLoader
+import com.vinodham.app.data.CloudStreamRuntime
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.LiveStreamLoadResponse

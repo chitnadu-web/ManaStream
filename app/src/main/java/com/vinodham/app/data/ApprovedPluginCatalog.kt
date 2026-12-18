@@ -1,8 +1,8 @@
-package com.akashavani.app.data
+package com.vinodham.app.data
 
 import android.content.Context
 import android.system.Os
-import com.akashavani.app.BuildConfig
+import com.vinodham.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -172,7 +172,7 @@ internal object ApprovedPluginCatalog {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "Akashavani/1.0")
+                setRequestProperty("User-Agent", "Vinodham/1.0")
                 setRequestProperty("Accept", "application/octet-stream, application/zip, */*")
             }
             try {

@@ -1,4 +1,4 @@
-# Akashavani admin
+# Vinodham admin
 
 Static admin UI: open `admin/index.html` locally or deploy the `admin/` folder to a static host (for example GitHub Pages or Render Static Site).
 Run the approval-control tests with `node --test admin/admin.test.cjs`.

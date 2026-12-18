@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import android.content.Context
 import android.provider.Settings

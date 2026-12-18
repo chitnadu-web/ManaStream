@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
@@ -51,7 +51,7 @@ private fun parseXmltvTime(value: String): Long? {
 private suspend fun loadEpg(context: android.content.Context): Map<String, List<EpgProgramme>> = withContext(Dispatchers.IO) {
     val feeds = mutableListOf<EpgFeed>()
     try {
-        val saved = org.json.JSONArray(context.getSharedPreferences("akashavani_sources", android.content.Context.MODE_PRIVATE).getString("sources", "[]") ?: "[]")
+        val saved = org.json.JSONArray(context.getSharedPreferences("vinodham_sources", android.content.Context.MODE_PRIVATE).getString("sources", "[]") ?: "[]")
         for (i in 0 until saved.length()) {
             val row = saved.optJSONObject(i) ?: continue
             if (row.optString("type") == "XMLTV EPG") {
@@ -83,7 +83,7 @@ private suspend fun loadEpg(context: android.content.Context): Map<String, List<
         try {
             connection = (URL(feed.url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 25000; instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Akashavani/1.0")
+                setRequestProperty("User-Agent", "Vinodham/1.0")
             }
             if (connection.responseCode !in 200..299) continue
             val parser = Xml.newPullParser()
@@ -118,7 +118,7 @@ private suspend fun fetchPlaylist(source: PlaylistSource): List<TvChannel> = wit
     try {
         connection = (URL(source.url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000; readTimeout = 20000; instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Akashavani/0.4")
+            setRequestProperty("User-Agent", "Vinodham/0.4")
             setRequestProperty("Accept", "application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*")
         }
         val code = connection.responseCode
@@ -151,7 +151,7 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
     val errors = mutableListOf<String>()
     // Sources added inside the app are always loaded; backend-managed sources are merged when available.
     try {
-        val raw = context.getSharedPreferences("akashavani_sources", android.content.Context.MODE_PRIVATE).getString("sources", null)
+        val raw = context.getSharedPreferences("vinodham_sources", android.content.Context.MODE_PRIVATE).getString("sources", null)
         val saved = org.json.JSONArray(raw ?: "[]")
         for (i in 0 until saved.length()) {
             val row = saved.optJSONObject(i) ?: continue

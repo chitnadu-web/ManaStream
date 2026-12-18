@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -33,7 +33,7 @@ private val cloudStreamCatalog = listOf(
 )
 
 private fun loadSavedSources(context: Context): List<AkashSource> {
-    val raw = context.getSharedPreferences("akashavani_sources", Context.MODE_PRIVATE).getString("sources", null) ?: return emptyList()
+    val raw = context.getSharedPreferences("vinodham_sources", Context.MODE_PRIVATE).getString("sources", null) ?: return emptyList()
     return try {
         val array = org.json.JSONArray(raw)
         (0 until array.length()).map { i ->
@@ -46,7 +46,7 @@ private fun loadSavedSources(context: Context): List<AkashSource> {
 private fun saveSources(context: Context, sources: List<AkashSource>) {
     val array = org.json.JSONArray()
     sources.forEach { array.put(JSONObject().put("name", it.name).put("url", it.url).put("type", it.type).put("status", it.status)) }
-    context.getSharedPreferences("akashavani_sources", Context.MODE_PRIVATE).edit().putString("sources", array.toString()).apply()
+    context.getSharedPreferences("vinodham_sources", Context.MODE_PRIVATE).edit().putString("sources", array.toString()).apply()
 }
 
 private suspend fun checkSource(source: AkashSource): String = withContext(Dispatchers.IO) {
@@ -54,7 +54,7 @@ private suspend fun checkSource(source: AkashSource): String = withContext(Dispa
     try {
         connection = (URL(source.url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10000; readTimeout = 15000; requestMethod = "GET"
-            setRequestProperty("User-Agent", "Akashavani/0.2")
+            setRequestProperty("User-Agent", "Vinodham/0.2")
         }
         val code = connection.responseCode
         if (code !in 200..299) return@withContext "HTTP $code"
@@ -103,7 +103,7 @@ fun SourceManagerScreen() {
         RemoteSourceSection()
         Spacer(Modifier.height(16.dp))
         Text("CloudStream repositories (discovery only)", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-        Text("These manifests describe CloudStream plugins. Akashavani does not execute CloudStream plugin binaries; compatible integrations must be reviewed and ported separately.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        Text("These manifests describe CloudStream plugins. Vinodham does not execute CloudStream plugin binaries; compatible integrations must be reviewed and ported separately.", color = Muted, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             cloudStreamCatalog.forEach { repo ->

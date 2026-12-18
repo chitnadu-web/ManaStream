@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -43,7 +43,7 @@ private fun openHttps(url: String): HttpURLConnection {
         connectTimeout = 12000
         readTimeout = 20000
         instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "Akashavani/1.0")
+        setRequestProperty("User-Agent", "Vinodham/1.0")
         setRequestProperty("Accept", "application/json, text/plain, */*")
     }
 }
@@ -61,7 +61,7 @@ private suspend fun getConfiguredCloudStreamRepos(context: Context): Pair<List<C
     val collected = mutableListOf<CsRepoSource>()
     val errors = mutableListOf<String>()
     try {
-        val raw = context.getSharedPreferences("akashavani_sources", Context.MODE_PRIVATE).getString("sources", null)
+        val raw = context.getSharedPreferences("vinodham_sources", Context.MODE_PRIVATE).getString("sources", null)
         val saved = JSONArray(raw ?: "[]")
         for (i in 0 until saved.length()) {
             val row = saved.optJSONObject(i) ?: continue

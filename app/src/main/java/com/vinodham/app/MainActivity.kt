@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
@@ -59,14 +59,14 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, onPrimary = Night, background = Night, surface = SurfaceDark)) {
-                AccessGate { AkashavaniApp() }
+                AccessGate { VinodhamApp() }
             }
         }
     }
 }
 
 @Composable
-fun AkashavaniApp() {
+fun VinodhamApp() {
     var selected by remember { mutableStateOf("Home") }
     MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, onPrimary = Night, background = Night, surface = SurfaceDark)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {

@@ -1,4 +1,4 @@
-package com.akashavani.app.data
+package com.vinodham.app.data
 
 import android.content.Context
 import com.lagradost.api.setContext

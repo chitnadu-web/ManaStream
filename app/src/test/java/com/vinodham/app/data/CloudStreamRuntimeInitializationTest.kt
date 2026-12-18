@@ -1,4 +1,4 @@
-package com.akashavani.app.data
+package com.vinodham.app.data
 
 import com.lagradost.api.getContext
 import com.lagradost.cloudstream3.APIHolder

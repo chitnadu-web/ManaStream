@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -12,9 +12,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import com.akashavani.app.data.ApprovedPluginCatalog
-import com.akashavani.app.data.CloudStreamPluginLoader
-import com.akashavani.app.data.CloudStreamRuntime
+import com.vinodham.app.data.ApprovedPluginCatalog
+import com.vinodham.app.data.CloudStreamPluginLoader
+import com.vinodham.app.data.CloudStreamRuntime
 import com.lagradost.cloudstream3.MainAPI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,7 +38,7 @@ private suspend fun getHttpsText(address: String): String = withContext(Dispatch
         connectTimeout = 12000
         readTimeout = 18000
         instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "Akashavani/0.4")
+        setRequestProperty("User-Agent", "Vinodham/0.4")
         setRequestProperty("Accept", "application/json, text/plain, */*")
     }
     try {

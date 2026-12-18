@@ -1,4 +1,4 @@
-name: Build Akashavani APK
+name: Build Vinodham APK
 
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Akashavani-debug-apk
+          name: Vinodham-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

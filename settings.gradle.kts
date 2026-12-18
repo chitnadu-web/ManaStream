@@ -6,7 +6,7 @@ dependencyResolutionManagement {
         create("libs") { from(files("vendor/cloudstream/gradle/libs.versions.toml")) }
     }
 }
-rootProject.name = "Akashavani"
+rootProject.name = "Vinodham"
 include(":app")
 include(":cloudstream-api")
 project(":cloudstream-api").projectDir = file("vendor/cloudstream/library")
