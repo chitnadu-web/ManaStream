@@ -481,7 +481,8 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
             androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 Text(if (loading) "Loading…" else "No titles available yet.", color = Muted)
             }
-        }        detail?.let { loaded ->
+        }
+        detail?.let { loaded ->
             Column(Modifier.fillMaxWidth().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { detail = null; detailApi = null }) { Text("Close", color = Aqua) }
                 Text(loaded.name, color = Color.White, style = MaterialTheme.typography.titleLarge)
