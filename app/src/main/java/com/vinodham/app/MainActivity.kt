@@ -10,7 +10,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,7 +81,7 @@ class MainActivity : AppCompatActivity() {
                         onDismissRequest = { crashFile.delete(); crash = null },
                         confirmButton = { TextButton(onClick = { crashFile.delete(); crash = null }) { Text("Close") } },
                         title = { Text("App crashed last time") },
-                        text = { Text(text.take(1500), style = MaterialTheme.typography.bodySmall, modifier = Modifier.verticalScroll(rememberScrollState())) }
+                        text = { Text(text.take(1500), style = MaterialTheme.typography.bodySmall) }
                     )
                 }
             }
