@@ -163,8 +163,8 @@ private fun SettingsContent(modifier: Modifier = Modifier) {
 
     LaunchedEffect(Unit) { check() }
 
-    Column(modifier.verticalScroll(rememberScrollState()).padding(28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text("Settings", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineLarge)
+    Column(modifier.verticalScroll(rememberScrollState()).background(Night).padding(horizontal = 24.dp, vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("YOUR EXPERIENCE", color = Aqua, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.8.sp)\n        Text("Make it yours.", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.headlineLarge)
 
         SettingsCard("App update") {
             Text("Installed: ${BuildConfig.VERSION_NAME}", color = Muted)
