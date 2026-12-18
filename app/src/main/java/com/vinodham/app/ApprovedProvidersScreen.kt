@@ -300,7 +300,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
             }
             titles = found.distinctBy(::titleIdentity)
             status = buildString {
-                append("${titles.size} titles from ${providers.size} providers")
+                append("${titles.size + m3uItems.size} titles from ${providers.size} CloudStream providers and ${m3uItems.size} M3U entries")
                 if (problems.isNotEmpty()) append("\n").append(problems.distinct().joinToString("\n"))
                 if (titles.isEmpty() && problems.isEmpty()) append("\nNo titles were returned by the selected providers.")
             }
@@ -363,7 +363,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("$tab • All approved providers", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("$tab • All sources", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, label = { Text("Search all providers") },
@@ -423,7 +423,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                         if (detected != "Other") Text(detected, color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                items(visibleM3u, key = { "m3u:" + it.streamUrl }) { media ->
+                items(visibleM3u, key = { "m3u:" + it.title + "|" + it.streamUrl }) { media ->
                     Column(Modifier.fillMaxWidth().clickable { selectedM3u = media }) {
                         Surface(
                             color = SurfaceDark,
