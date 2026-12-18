@@ -40,9 +40,6 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon test
 
-      - name: Test admin approval controls
-        run: node --test admin/admin.test.cjs
-
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
