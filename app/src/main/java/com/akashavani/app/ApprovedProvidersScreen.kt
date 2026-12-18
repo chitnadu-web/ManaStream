@@ -350,10 +350,15 @@ private fun EpisodeList(episodes: List<Episode>, onPick: (Episode) -> Unit) {
 
 @Composable
 private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
+    val context = LocalContext.current
     val links = remember(play) { mutableStateListOf<ExtractorLink>() }
     var chosen by remember(play) { mutableStateOf<ExtractorLink?>(null) }
     var searching by remember(play) { mutableStateOf(true) }
     var error by remember(play) { mutableStateOf<String?>(null) }
+    val preferred = remember { AppPrefs.preferredQuality(context) }
+    val ordered = if (preferred == 0) links.toList() else links.toList().sortedBy {
+        if (it.quality == preferred) 0 else if (it.quality in 1 until preferred) 1 else 2
+    }
 
     LaunchedEffect(play) {
         try {
@@ -369,6 +374,7 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
         } finally {
             searching = false
         }
+        if (chosen == null && AppPrefs.autoPickStream(context)) chosen = ordered.firstOrNull()
     }
 
     chosen?.let { link ->
@@ -386,7 +392,7 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
         error?.let { Text(it, color = Color(0xFFFF9B75), style = MaterialTheme.typography.bodySmall) }
         if (!searching && links.isEmpty() && error == null) Text("No playable streams were found.", color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(links.toList()) { link ->
+            items(ordered) { link ->
                 Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable { chosen = link }) {
                     Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(link.name.ifBlank { link.source }, color = Color.White, modifier = Modifier.weight(1f))
@@ -425,7 +431,14 @@ private fun LinkPlayer(link: ExtractorLink, modifier: Modifier = Modifier) {
     DisposableEffect(player) { onDispose { player.release() } }
     AndroidView(
         modifier = modifier,
-        factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                this.player = player
+                useController = true
+                keepScreenOn = AppPrefs.keepScreenOn(ctx)
+                subtitleView?.setFractionalTextSize(AppPrefs.subtitleScale(ctx))
+            }
+        },
         update = { it.player = player }
     )
 }

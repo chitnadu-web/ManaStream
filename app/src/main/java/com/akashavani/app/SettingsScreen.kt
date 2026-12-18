@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -103,7 +104,37 @@ private fun installApk(context: android.content.Context, file: File): String? {
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    var pinOk by remember { mutableStateOf(AppPrefs.settingsPin(context) == null) }
+    if (!pinOk) {
+        var entry by remember { mutableStateOf("") }
+        var wrong by remember { mutableStateOf(false) }
+        Column(modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Settings are locked", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+            OutlinedTextField(
+                value = entry, onValueChange = { entry = it.filter(Char::isDigit).take(8); wrong = false },
+                label = { Text("PIN") }, singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
+            )
+            if (wrong) Text("Wrong PIN.", color = androidx.compose.ui.graphics.Color(0xFFFF9B75))
+            Button(onClick = { if (entry == AppPrefs.settingsPin(context)) pinOk = true else wrong = true }, colors = ButtonDefaults.buttonColors(containerColor = Aqua, contentColor = Night)) { Text("Unlock") }
+        }
+        return
+    }
+    SettingsContent(modifier)
+}
+
+@Composable
+private fun SettingsContent(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var quality by remember { mutableStateOf(AppPrefs.preferredQuality(context)) }
+    var autoPick by remember { mutableStateOf(AppPrefs.autoPickStream(context)) }
+    var subtitle by remember { mutableStateOf(AppPrefs.subtitleScale(context)) }
+    var hideAdult by remember { mutableStateOf(AppPrefs.hideAdult(context)) }
+    var keepOn by remember { mutableStateOf(AppPrefs.keepScreenOn(context)) }
+    var pinText by remember { mutableStateOf("") }
+    var hasPin by remember { mutableStateOf(AppPrefs.settingsPin(context) != null) }
     var status by remember { mutableStateOf("") }
     var update by remember { mutableStateOf<AppUpdate?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -170,6 +201,42 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        SettingsCard("Playback") {
+            Text("Preferred quality", color = androidx.compose.ui.graphics.Color.White)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0 to "Auto", 1080 to "1080p", 720 to "720p", 480 to "480p").forEach { (value, label) ->
+                    FilterChip(selected = quality == value, onClick = { quality = value; AppPrefs.setPreferredQuality(context, value) }, label = { Text(label) })
+                }
+            }
+            ToggleRow("Auto-play best stream", "Skip the stream list and start the best match.", autoPick) { autoPick = it; AppPrefs.setAutoPickStream(context, it) }
+            ToggleRow("Keep screen on while playing", "", keepOn) { keepOn = it; AppPrefs.setKeepScreenOn(context, it) }
+            Text("Subtitle size", color = androidx.compose.ui.graphics.Color.White)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0.04f to "Small", 0.0533f to "Medium", 0.07f to "Large", 0.09f to "Extra large").forEach { (value, label) ->
+                    FilterChip(selected = subtitle == value, onClick = { subtitle = value; AppPrefs.setSubtitleScale(context, value) }, label = { Text(label) })
+                }
+            }
+        }
+
+        SettingsCard("Content & security") {
+            ToggleRow("Hide adult content", "Hides playlist entries marked adult.", hideAdult) { hideAdult = it; AppPrefs.setHideAdult(context, it) }
+            Text(if (hasPin) "Settings are protected by a PIN." else "Set a PIN (4-8 digits) to lock this Settings screen.", color = Muted)
+            if (!hasPin) {
+                OutlinedTextField(
+                    value = pinText, onValueChange = { pinText = it.filter(Char::isDigit).take(8) },
+                    label = { Text("New PIN") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
+                )
+                OutlinedButton(enabled = pinText.length >= 4, onClick = { AppPrefs.setSettingsPin(context, pinText); hasPin = true; pinText = ""; note = "PIN set." }) { Text("Set PIN") }
+            } else {
+                OutlinedButton(onClick = { AppPrefs.setSettingsPin(context, null); hasPin = false; note = "PIN removed." }) { Text("Remove PIN") }
+            }
+            OutlinedButton(onClick = {
+                AppPrefs.clearAccess(context)
+                (context as? android.app.Activity)?.recreate()
+            }) { Text("Sign out (remove access code)") }
+        }
+
         SettingsCard("Storage") {
             Text("Clear downloaded update files and cached images.", color = Muted)
             OutlinedButton(onClick = {
@@ -190,6 +257,17 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             Text("Vinodham ${BuildConfig.VERSION_NAME}", color = androidx.compose.ui.graphics.Color.White)
             Text("Powered by CloudStream plugins. Licensed under GPL-3.0.", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = androidx.compose.ui.graphics.Color.White)
+            if (subtitle.isNotBlank()) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

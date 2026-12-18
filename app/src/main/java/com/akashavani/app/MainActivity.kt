@@ -57,7 +57,11 @@ private val navItems = listOf(
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AkashavaniApp() }
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, onPrimary = Night, background = Night, surface = SurfaceDark)) {
+                AccessGate { AkashavaniApp() }
+            }
+        }
     }
 }
 

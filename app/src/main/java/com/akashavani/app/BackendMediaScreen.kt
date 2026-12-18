@@ -125,7 +125,10 @@ internal suspend fun loadBackendMedia(context: Context): List<BackendMedia> = wi
             // A broken playlist does not prevent other configured playlists from loading.
         } finally { connection?.disconnect() }
     }
-    result.distinctBy { it.title + "|" + it.streamUrl }
+    val hideAdult = AppPrefs.hideAdult(context)
+    result.distinctBy { it.title + "|" + it.streamUrl }.filter {
+        !hideAdult || !Regex("""\b(xxx|adult|porn|18\+|erotic|sex)\b""", RegexOption.IGNORE_CASE).containsMatchIn(it.title + " " + it.group)
+    }
 }
 
 @Composable
