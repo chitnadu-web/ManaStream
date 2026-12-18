@@ -39,7 +39,7 @@ import java.util.Locale
 
 private val Overlay = Color(0xB3000000)
 private val Accent = Color(0xFFE5B96B)
-private val PlayerPanel = Color(0xE6101714)
+private val PlayerPanel = Color(0xC9101714)
 private val PlayerMuted = Color(0xFFB8C0B8)
 
 private fun formatTime(ms: Long): String {
