@@ -59,6 +59,14 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
 <p class="small">Publish the newest build so the app offers "Update now" in Settings.</p>
 <div id="updInfo" class="notice">Loading latest build…</div>
 <div class="actions"><button id="publishUpd" class="hidden">Publish to app</button></div>
+<h3 style="margin-top:18px">Or save an update link manually</h3>
+<div class="grid">
+<div><label>Version code (number, higher than current)</label><input id="uCode" type="number" min="1"></div>
+<div><label>Version name</label><input id="uName" placeholder="0.1.50"></div>
+<div><label>APK download link (HTTPS)</label><input id="uUrl" type="url" placeholder="https://.../Vinodham.apk"></div>
+<div><label>What is new</label><input id="uNotes"></div>
+</div>
+<div class="actions"><button id="saveUpd">Save update link</button></div>
 </div>
 
 <div class="panel">
@@ -70,6 +78,8 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
 <div><label>Type</label><select id="type"><option>M3U / M3U8</option><option>JSON catalogue</option><option>XMLTV EPG</option></select></div>
 <div><label>Category</label><input id="category" placeholder="Telugu, News, General…"></div>
 </div>
+<div class="grid"><div><label>Or upload an M3U / M3U8 file (stored in Supabase, uses Name + Category above)</label><input id="m3uFile" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"></div></div>
+<div class="actions"><button id="uploadM3u" class="secondary">Upload file and add as source</button></div>
 <div class="actions"><button id="save">Save source</button><button id="cancel" class="secondary hidden">Cancel edit</button></div>
 <div id="appmsg" class="notice">Only add sources you own or are authorised to use.</div>
 <div class="row" style="margin-top:14px"><strong>Configured sources</strong><span id="count" class="status">0 sources</span></div>
@@ -192,6 +202,24 @@ $('save').onclick=async()=>{
  const r=id?await db.from('source_catalog').update(row).eq('id',id):await db.from('source_catalog').insert(row);
  if(r.error){message('appmsg','Save failed: '+r.error.message);return}
  message('appmsg','Source saved.');clearForm();await loadSources();
+};
+$('saveUpd').onclick=async()=>{
+ const row={version_code:parseInt($('uCode').value,10),version_name:$('uName').value.trim(),apk_url:$('uUrl').value.trim(),notes:$('uNotes').value.trim()};
+ if(!row.version_code||!row.version_name||!row.apk_url.startsWith('https://')){message('updInfo','Enter a version code, version name and an HTTPS APK link.');return}
+ const {error}=await db.from('app_updates').upsert(row,{onConflict:'version_code'});
+ message('updInfo',error?'Save failed: '+error.message:'Saved update '+row.version_name+'. Apps will now offer it.');
+};
+$('uploadM3u').onclick=async()=>{
+ const file=$('m3uFile').files[0],name=$('name').value.trim();
+ if(!file||!name){message('appmsg','Choose a file and enter a Source name.');return}
+ const path=Date.now()+'-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.m3u';
+ message('appmsg','Uploading…');
+ const up=await db.storage.from('playlists').upload(path,file,{contentType:'application/x-mpegurl',upsert:true});
+ if(up.error){message('appmsg','Upload failed: '+up.error.message+' (run migration 009 in Supabase first)');return}
+ const url=db.storage.from('playlists').getPublicUrl(path).data.publicUrl;
+ const r=await db.from('source_catalog').insert({name,url,type:'M3U / M3U8',category:$('category').value.trim()||'General',updated_at:new Date().toISOString()});
+ if(r.error){message('appmsg','Saved file but could not add source: '+r.error.message);return}
+ message('appmsg','Playlist uploaded and added. The app will list its channels.');$('m3uFile').value='';clearForm();await loadSources();
 };
 $('signin').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});message('authmsg',error?error.message:'Signed in.');if(!error)await showSession()};
 $('signout').onclick=async()=>{await db.auth.signOut();await showSession()};
