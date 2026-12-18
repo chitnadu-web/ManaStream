@@ -54,6 +54,11 @@ import com.vinodham.app.data.ApprovedPlugin
 import com.vinodham.app.data.ApprovedPluginCatalog
 import com.vinodham.app.data.CloudStreamPluginLoader
 import com.vinodham.app.data.CloudStreamRuntime
+import com.vinodham.app.data.CatalogEntry
+import com.vinodham.app.data.CatalogMerger
+import com.vinodham.app.data.SourceLink
+import com.vinodham.app.data.SourceType
+import com.vinodham.app.model.MediaKind
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.LiveStreamLoadResponse
