@@ -38,6 +38,16 @@ internal object CloudStreamPluginLoader {
         return providersFor(context, file)
     }
 
+    // Plugins cast the context to AppCompatActivity, so hand them the real activity.
+    private fun activityOf(context: Context): android.app.Activity? {
+        var c: Context? = context
+        while (c is android.content.ContextWrapper) {
+            if (c is android.app.Activity) return c
+            c = c.baseContext
+        }
+        return null
+    }
+
     private fun loadFile(context: Context, file: File): List<MainAPI> {
         val path = file.absolutePath
         // Android 14+ refuses to load writable dex files.
@@ -66,7 +76,7 @@ internal object CloudStreamPluginLoader {
 
         val before = synchronized(APIHolder.allProviders) { APIHolder.allProviders.toSet() }
         val future = executor.submit(Callable<Any?> {
-            if (instance is Plugin) instance.load(context.applicationContext) else instance.load()
+            if (instance is Plugin) instance.load(activityOf(context) ?: context) else instance.load()
             null
         })
         try {

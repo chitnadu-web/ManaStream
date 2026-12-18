@@ -1,7 +1,7 @@
 package com.akashavani.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
@@ -28,7 +28,7 @@ val Aqua = Color(0xFFE50914)
 val Gold = Color(0xFFFFB000)
 val Muted = Color(0xFFB3B3B3)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { AkashavaniApp() }
