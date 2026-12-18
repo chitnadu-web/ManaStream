@@ -24,8 +24,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val CNC_MANIFEST = "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json"
-
 private data class ExtensionEntry(
     val name: String, val internalName: String, val description: String,
     val language: String, val version: Int, val apiVersion: Int,
@@ -53,38 +51,44 @@ private suspend fun getHttpsText(address: String): String = withContext(Dispatch
 private fun JSONArray.asStrings(): List<String> =
     (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
 
-private suspend fun loadCncCatalogue(): ExtensionCatalogue {
-    val manifest = JSONObject(getHttpsText(CNC_MANIFEST))
-    val pluginLists = manifest.optJSONArray("pluginLists")
-        ?: throw IllegalStateException("Repository manifest has no pluginLists array")
-    if (pluginLists.length() == 0) throw IllegalStateException("Repository has no catalogue URL")
-    val catalogueUrl = pluginLists.optString(0)
-    val json = JSONArray(getHttpsText(catalogueUrl))
-    val entries = (0 until json.length()).mapNotNull { index ->
-        val item = json.optJSONObject(index) ?: return@mapNotNull null
-        val packageUrl = item.optString("url")
-        if (!packageUrl.startsWith("https://")) return@mapNotNull null
-        ExtensionEntry(
-            item.optString("name", item.optString("internalName")),
-            item.optString("internalName"),
-            item.optString("description"),
-            item.optString("language", "unspecified"),
-            item.optInt("version"), item.optInt("apiVersion"),
-            item.optInt("status", -1), item.optLong("fileSize"),
-            item.optString("fileHash"), packageUrl,
-            item.optJSONArray("tvTypes")?.asStrings().orEmpty(),
-            item.optJSONArray("authors")?.asStrings().orEmpty()
-        )
+private suspend fun loadRepository(manifestUrl: String): List<ExtensionEntry> {
+    val manifest = JSONObject(getHttpsText(manifestUrl))
+    val pluginLists = manifest.optJSONArray("pluginLists") ?: return emptyList()
+    return (0 until pluginLists.length()).flatMap { listIndex ->
+        val json = JSONArray(getHttpsText(pluginLists.optString(listIndex)))
+        (0 until json.length()).mapNotNull { index ->
+            val item = json.optJSONObject(index) ?: return@mapNotNull null
+            val packageUrl = item.optString("url")
+            if (!packageUrl.startsWith("https://")) return@mapNotNull null
+            ExtensionEntry(
+                item.optString("name", item.optString("internalName")),
+                item.optString("internalName"),
+                item.optString("description"),
+                item.optString("language", "unspecified"),
+                item.optInt("version"), item.optInt("apiVersion"),
+                item.optInt("status", -1), item.optLong("fileSize"),
+                item.optString("fileHash"), packageUrl,
+                item.optJSONArray("tvTypes")?.asStrings().orEmpty(),
+                item.optJSONArray("authors")?.asStrings().orEmpty()
+            )
+        }
     }
+}
+
+// Repositories are managed in the Supabase backend; the app only reads the enabled ones.
+private suspend fun loadBackendCatalogue(): ExtensionCatalogue {
+    val repositories = ApprovedPluginCatalog.fetchEnabledRepositories()
+    if (repositories.isEmpty()) throw IllegalStateException("No repositories are enabled in the backend yet.")
+    val entries = repositories.flatMap { (_, url) -> runCatching { loadRepository(url) }.getOrDefault(emptyList()) }
     return ExtensionCatalogue(
-        manifest.optString("name", "CNC Repository"),
-        manifest.optString("description"),
-        entries
+        "Backend repositories",
+        repositories.joinToString { it.first },
+        entries.distinctBy { it.internalName.ifBlank { it.name } }
     )
 }
 
 @Composable
-private fun ExtensionInstallControls(key: String, url: String, onOpen: (MainAPI) -> Unit) {
+private fun ExtensionInstallControls(key: String, url: String, onOpen: (MainAPI) -> Unit, onInstalled: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var apis by remember(key) { mutableStateOf<List<MainAPI>?>(null) }
@@ -100,6 +104,7 @@ private fun ExtensionInstallControls(key: String, url: String, onOpen: (MainAPI)
                     if (reload) CloudStreamPluginLoader.reload(context, file) else CloudStreamPluginLoader.providersFor(context, file)
                 }
                 status = ""
+                if (reload) apis?.firstOrNull()?.let { onInstalled(tabsFor(it).first()) }
             } catch (e: Throwable) {
                 status = e.message ?: "Provider failed to load."
             } finally {
@@ -138,7 +143,7 @@ private fun ExtensionInstallControls(key: String, url: String, onOpen: (MainAPI)
 }
 
 @Composable
-fun ExtensionsScreen() {
+fun ExtensionsScreen(onInstalled: (String) -> Unit = {}) {
     var catalogue by remember { mutableStateOf<ExtensionCatalogue?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -154,7 +159,7 @@ fun ExtensionsScreen() {
         scope.launch {
             loading = true
             error = null
-            try { catalogue = loadCncCatalogue() }
+            try { catalogue = loadBackendCatalogue() }
             catch (e: Exception) { error = e.message ?: "Unable to load catalogue" }
             finally { loading = false }
         }
@@ -210,15 +215,12 @@ fun ExtensionsScreen() {
                         Text("Author: " + entry.authors.joinToString().ifBlank { "Not listed" } +
                             "  •  Status: " + when (entry.status) { 1 -> "listed"; 3 -> "check status"; 0 -> "disabled"; else -> "unknown" },
                             color = Muted, style = MaterialTheme.typography.labelSmall)
-                        if (entry.fileHash.isNotBlank()) Text("SHA: " + entry.fileHash, color = Muted, style = MaterialTheme.typography.labelSmall)
                         Text("Package size: " + if (entry.fileSize > 0) (entry.fileSize / 1024).toString() + " KB" else "not listed",
                             color = Muted, style = MaterialTheme.typography.labelSmall)
-                        ExtensionInstallControls(entry.internalName.ifBlank { entry.name }, entry.url, onOpen = { browsing = it })
+                        ExtensionInstallControls(entry.internalName.ifBlank { entry.name }, entry.url, onOpen = { browsing = it }, onInstalled = onInstalled)
                     }
                 }
             }
         }
-        Text("Only use extensions and streams you are authorised to access. A catalogue hash checks integrity, not safety or licensing.",
-            color = Muted, style = MaterialTheme.typography.labelSmall)
     }
 }

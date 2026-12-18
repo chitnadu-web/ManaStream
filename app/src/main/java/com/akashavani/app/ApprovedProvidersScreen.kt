@@ -187,9 +187,21 @@ fun ApprovedProvidersScreen() {
 
 private const val INSTALLING = "installing"
 
-/** Lists every installed CloudStream provider so a content tab can open it directly. */
+/** Tabs a provider belongs to, derived from the content types it supports. */
+internal fun tabsFor(api: MainAPI): List<String> {
+    val types = api.supportedTypes
+    val tabs = mutableListOf<String>()
+    if (api.name.contains("sport", true)) tabs += "Sports"
+    if (types.any { it == TvType.Movie || it == TvType.AnimeMovie }) tabs += "Movies"
+    if (types.any { it == TvType.TvSeries || it == TvType.Anime || it == TvType.OVA || it == TvType.AsianDrama || it == TvType.Cartoon }) tabs += "Series"
+    if (TvType.Live in types) tabs += "Live TV"
+    return tabs.ifEmpty { listOf("Movies") }.distinct()
+}
+
+/** Lists installed CloudStream providers that belong to [tab] so the tab can open them directly. */
 @Composable
-internal fun InstalledProviderTabs(moviesOnly: Boolean, content: @Composable () -> Unit) {
+internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit) {
+    val moviesOnly = tab == "Movies"
     val context = LocalContext.current
     var apis by remember { mutableStateOf<List<MainAPI>>(emptyList()) }
     var browsing by remember { mutableStateOf<MainAPI?>(null) }
@@ -199,6 +211,7 @@ internal fun InstalledProviderTabs(moviesOnly: Boolean, content: @Composable () 
         apis = withContext(Dispatchers.IO) {
             ApprovedPluginCatalog.pluginDirectory(context).listFiles { f -> f.extension == "cs3" }.orEmpty()
                 .flatMap { file -> runCatching { CloudStreamPluginLoader.providersFor(context, file) }.getOrDefault(emptyList()) }
+                .filter { tab in tabsFor(it) }
         }
     }
 

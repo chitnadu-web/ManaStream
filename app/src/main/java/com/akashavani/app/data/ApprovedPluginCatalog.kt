@@ -43,6 +43,23 @@ internal object ApprovedPluginCatalog {
         }
     }
 
+    /** Repository manifest URLs the backend admin has enabled: (name, manifestUrl). */
+    suspend fun fetchEnabledRepositories(): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        val endpoint = URL(
+            "${BuildConfig.SUPABASE_URL}/rest/v1/cloudstream_repository_catalog" +
+                "?select=name,manifest_url&enabled=eq.true&order=name.asc"
+        )
+        val connection = openSupabase(endpoint)
+        try {
+            val rows = JSONArray(readSuccessfulResponse(connection))
+            (0 until rows.length()).map { rows.getJSONObject(it) }
+                .map { it.getString("name") to it.getString("manifest_url") }
+                .filter { it.second.startsWith("https://") }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun pluginDirectory(context: Context): File =
         File(context.filesDir, "cloudstream-plugins").also { directory ->
             if (!directory.exists() && !directory.mkdirs()) {

@@ -94,13 +94,13 @@ fun NavChip(label: String, active: Boolean, onClick: () -> Unit) {
 private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate: (String) -> Unit) {
     when (selected) {
         "Home" -> HomeScreen(modifier, navigate)
-        "Live TV" -> ChannelBrowserScreen()
-        "Movies" -> InstalledProviderTabs(moviesOnly = true) { BackendMediaScreen("MOVIE") }
-        "Series" -> BackendMediaScreen("SERIES")
-        "Sports" -> BackendMediaScreen("SPORTS")
+        "Live TV" -> InstalledProviderTabs("Live TV") { ChannelBrowserScreen() }
+        "Movies" -> InstalledProviderTabs("Movies") { BackendMediaScreen("MOVIE") }
+        "Series" -> InstalledProviderTabs("Series") { BackendMediaScreen("SERIES") }
+        "Sports" -> InstalledProviderTabs("Sports") { BackendMediaScreen("SPORTS") }
         "Providers" -> ApprovedProvidersScreen()
         "Repositories" -> CloudStreamRepositoryScreen()
-        "Extensions" -> ExtensionsScreen()
+        "Extensions" -> ExtensionsScreen(onInstalled = navigate)
         "Sources" -> SourceManagerScreen()
         "My List" -> DetailScreen("My List", "Your saved channels, films and series will appear here.", listOf("Favourites", "Watch history"))
         else -> DetailScreen(selected, "Your content will appear here when supported sources are connected.", emptyList())
