@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,21 +13,48 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 
-val Night = Color(0xFF080808)
-val SurfaceDark = Color(0xFF181818)
-val SurfaceRaised = Color(0xFF292929)
-val Aqua = Color(0xFFE50914)
-val Gold = Color(0xFFFFB000)
-val Muted = Color(0xFFB3B3B3)
+val Night = Color(0xFF0E0414)
+val SurfaceDark = Color(0xFF1A0B26)
+val SurfaceRaised = Color(0xFF2A1440)
+val Aqua = Color(0xFFFFB800)
+val Gold = Color(0xFFFFC94D)
+val Muted = Color(0xFFB9A9C9)
+
+private data class NavItem(val label: String, val icon: ImageVector)
+
+private val navItems = listOf(
+    NavItem("Home", Icons.Filled.Home),
+    NavItem("Live TV", Icons.Filled.LiveTv),
+    NavItem("Movies", Icons.Filled.Movie),
+    NavItem("Series", Icons.Filled.Tv),
+    NavItem("Sports", Icons.Filled.SportsSoccer),
+    NavItem("Sources", Icons.Filled.Link),
+    NavItem("My List", Icons.Filled.Bookmark)
+)
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,30 +66,27 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun AkashavaniApp() {
     var selected by remember { mutableStateOf("Home") }
-    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "Sources", "My List")
-    MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, background = Night, surface = SurfaceDark)) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, onPrimary = Night, background = Night, surface = SurfaceDark)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
             if (maxWidth < 700.dp) {
                 Column(Modifier.fillMaxSize()) {
-                    BrandHeader()
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        tabs.forEach { NavChip(it, selected == it) { selected = it } }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { BrandHeader() }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        navItems.forEach { NavChip(it.label, selected == it.label) { selected = it.label } }
                     }
                     MainPanel(selected, Modifier.weight(1f).fillMaxWidth()) { selected = it }
                 }
             } else {
                 Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.width(204.dp).fillMaxHeight().background(Color(0xFF090909)).padding(20.dp)) {
-                        BrandHeader()
-                        Spacer(Modifier.height(34.dp))
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            tabs.forEach { tab ->
-                                Surface(color = if (selected == tab) SurfaceRaised else Color.Transparent, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { selected = tab }) {
-                                    Text(tab, color = if (selected == tab) Aqua else Color.White, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), fontWeight = FontWeight.SemiBold)
-                                }
-                            }
+                    Column(
+                        Modifier.width(92.dp).fillMaxHeight().background(Color(0xFF0A020F)).padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Image(painterResource(R.drawable.vinodham_logo), "Vinodham", Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)))
+                        Spacer(Modifier.height(18.dp))
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            navItems.forEach { RailItem(it, selected == it.label) { selected = it.label } }
                         }
-                        Text("AKASHAVANI  •  BETA", color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
                     MainPanel(selected, Modifier.weight(1f).fillMaxHeight()) { selected = it }
                 }
@@ -71,15 +96,21 @@ fun AkashavaniApp() {
 }
 
 @Composable
+private fun RailItem(item: NavItem, active: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.width(76.dp).clip(RoundedCornerShape(14.dp)).background(if (active) SurfaceRaised else Color.Transparent).clickable { onClick() }.padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(item.icon, item.label, tint = if (active) Aqua else Muted, modifier = Modifier.size(24.dp))
+        Text(item.label, color = if (active) Aqua else Muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
 private fun BrandHeader() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(4.dp)) {
-        Box(Modifier.size(36.dp).background(Aqua, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Text("A", color = Night, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-        }
-        Column {
-            Text("AKASHAVANI", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
-            Text("ENTERTAINMENT", color = Aqua, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Image(painterResource(R.drawable.vinodham_logo), "Vinodham", Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)))
+        Text("VINODHAM", color = Aqua, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -112,86 +143,77 @@ private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit
     var backendItems by remember { mutableStateOf<List<BackendMedia>>(emptyList()) }
     val context = LocalContext.current
     LaunchedEffect(Unit) { try { backendItems = loadBackendMedia(context) } catch (_: Exception) { backendItems = emptyList() } }
-    LazyColumn(modifier.padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("GOOD EVENING", color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Text("What would you like to watch?", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineLarge)
-                }
-                Text("⌕     ◉", color = Color.White, style = MaterialTheme.typography.titleLarge)
-            }
+    val featured = backendItems.firstOrNull { it.kind == "MOVIE" && it.logo.isNotBlank() } ?: backendItems.firstOrNull { it.kind == "MOVIE" }
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(22.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
+        item { Hero(featured, navigate) }
+        listOf(
+            Triple("LIVE_TV", "Live TV", "Live TV"),
+            Triple("MOVIE", "Movies", "Movies"),
+            Triple("SERIES", "Series", "Series"),
+            Triple("SPORTS", "Sports", "Sports")
+        ).forEach { (kind, title, tab) ->
+            val rows = backendItems.filter { it.kind == kind }.take(20)
+            if (rows.isNotEmpty()) item { PosterRow(title, rows) { navigate(tab) } }
         }
-        item {
-            Box(Modifier.fillMaxWidth().height(250.dp).background(Brush.linearGradient(listOf(Color(0xFF551015), Color(0xFF211214), Color(0xFF090909))), RoundedCornerShape(10.dp)).padding(26.dp)) {
-                Box(Modifier.align(Alignment.CenterEnd).size(210.dp).background(Brush.radialGradient(listOf(Color(0xFF58D6C5).copy(alpha = 0.5f), Color.Transparent)), RoundedCornerShape(110.dp)))
-                Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("AKASHAVANI ORIGINAL", color = Aqua, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium)
-                    Text("Your next favourite story starts here.", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineMedium)
-                    Text("Live television, movies, series and sports — together in one place.", color = Color(0xFFD7E1EB), style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { navigate("Movies") }, colors = ButtonDefaults.buttonColors(containerColor = Aqua), shape = RoundedCornerShape(10.dp)) {
-                            Text("Explore movies", color = Night, fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(onClick = { navigate("Live TV") }, shape = RoundedCornerShape(10.dp)) { Text("Watch Live TV", color = Color.White) }
-                    }
-                }
-                Text("A", color = Color.White.copy(alpha = 0.12f), fontWeight = FontWeight.Black, style = MaterialTheme.typography.displayLarge, modifier = Modifier.align(Alignment.CenterEnd))
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeading("Explore Akashavani", "Browse all")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CategoryTile("LIVE TV", "Channels & guide", Aqua, Modifier.weight(1f)) { navigate("Live TV") }
-                    CategoryTile("MOVIES", "Films & cinema", Color(0xFFFF9B75), Modifier.weight(1f)) { navigate("Movies") }
-                    CategoryTile("SERIES", "Shows & episodes", Color(0xFFB69CFF), Modifier.weight(1f)) { navigate("Series") }
-                    CategoryTile("SPORTS", "Live events", Gold, Modifier.weight(1f)) { navigate("Sports") }
-                }
-            }
-        }
-        if (backendItems.any { it.kind == "LIVE_TV" }) item { ContentRow("Live from your playlists", backendItems.filter { it.kind == "LIVE_TV" }.take(8).map { it.title }, Aqua, "LIVE", navigate) }
-        if (backendItems.any { it.kind == "MOVIE" }) item { ContentRow("Movies from your playlists", backendItems.filter { it.kind == "MOVIE" }.take(8).map { it.title }, Color(0xFFFF9B75), "MOVIES", navigate) }
-        if (backendItems.any { it.kind == "SERIES" }) item { ContentRow("Series from your playlists", backendItems.filter { it.kind == "SERIES" }.take(8).map { it.title }, Color(0xFFB69CFF), "SERIES", navigate) }
-        if (backendItems.any { it.kind == "SPORTS" }) item { ContentRow("Sports from your playlists", backendItems.filter { it.kind == "SPORTS" }.take(8).map { it.title }, Gold, "SPORTS", navigate) }
-    }
-}
-
-@Composable
-private fun SectionHeading(title: String, action: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-        Text(action, color = Aqua, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun CategoryTile(title: String, subtitle: String, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.height(112.dp).background(Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), SurfaceDark)), RoundedCornerShape(8.dp)).clickable { onClick() }.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Box(Modifier.width(32.dp).height(4.dp).background(accent, RoundedCornerShape(4.dp)))
-        Column {
-            Text(title, color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge)
-            Text(subtitle, color = Muted, style = MaterialTheme.typography.labelSmall)
+        if (backendItems.isEmpty()) item {
+            Text(
+                "Nothing here yet. Open Movies, Series or Sports to load your installed plugins.",
+                color = Muted, modifier = Modifier.padding(horizontal = 28.dp)
+            )
         }
     }
 }
 
 @Composable
-private fun ContentRow(title: String, items: List<String>, accent: Color, tag: String, navigate: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeading(title, "See all")
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items.forEachIndexed { index, name ->
-                Box(Modifier.width(180.dp).height(150.dp).background(Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), Color(0xFF262626), Color(0xFF101010))), RoundedCornerShape(14.dp)).clickable { navigate(when(tag) { "LIVE" -> "Live TV"; "MOVIES" -> "Movies"; "SERIES" -> "Series"; else -> "Sports" }) }.padding(13.dp)) {
-                    Text(tag, color = accent, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.TopStart))
-                    Text(if (index == 0) "✦" else "◈", color = Color.White.copy(alpha = 0.16f), fontWeight = FontWeight.Black, style = MaterialTheme.typography.displayMedium, modifier = Modifier.align(Alignment.CenterEnd))
-                    Column(Modifier.align(Alignment.BottomStart)) {
-                        Text(name, color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleSmall)
-                        Text(if (tag == "LIVE") "Browse channels" else "Explore collection", color = Muted, style = MaterialTheme.typography.labelSmall)
-                    }
+private fun Hero(featured: BackendMedia?, navigate: (String) -> Unit) {
+    Box(Modifier.fillMaxWidth().height(320.dp)) {
+        if (featured != null && featured.logo.isNotBlank()) {
+            AsyncImage(featured.logo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF5A1C7E), Color(0xFF2A0A3E), Night))))
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Night, Night.copy(alpha = 0.7f), Color.Transparent))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Night))))
+        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.62f).padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (featured != null) "FEATURED" else "WELCOME TO VINODHAM", color = Aqua, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelMedium)
+            Text(
+                featured?.title ?: "Movies, series, sports and live TV in one place.",
+                color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineLarge,
+                maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+            if (featured != null && featured.group.isNotBlank()) Text(featured.group, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { navigate("Movies") }, colors = ButtonDefaults.buttonColors(containerColor = Aqua, contentColor = Night), shape = RoundedCornerShape(30.dp)) {
+                    Icon(Icons.Filled.PlayArrow, null)
+                    Text("Play", fontWeight = FontWeight.Bold)
                 }
+                OutlinedButton(onClick = { navigate("Live TV") }, shape = RoundedCornerShape(30.dp)) { Text("Live TV", color = Color.White) }
             }
         }
+    }
+}
+
+@Composable
+private fun PosterRow(title: String, items: List<BackendMedia>, onSeeAll: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Text("See all", color = Aqua, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clickable { onSeeAll() })
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 28.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items.forEach { PosterCard(it, onSeeAll) }
+        }
+    }
+}
+
+@Composable
+private fun PosterCard(item: BackendMedia, onClick: () -> Unit) {
+    Column(Modifier.width(132.dp).clickable { onClick() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Color(0xFF4A1A6B), SurfaceDark)))) {
+            if (item.logo.isNotBlank()) AsyncImage(item.logo, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Icon(Icons.Filled.Movie, null, tint = Aqua.copy(alpha = 0.5f), modifier = Modifier.align(Alignment.Center).size(40.dp))
+        }
+        Text(item.title, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
