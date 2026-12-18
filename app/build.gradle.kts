@@ -58,6 +58,7 @@ tasks.named("preBuild") { dependsOn(copyCloudStreamLicense) }
 
 dependencies {
     implementation(project(":cloudstream-api"))
+    implementation(libs.nicehttp)
     // Android UI classes that CloudStream plugins link against at load time.
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
