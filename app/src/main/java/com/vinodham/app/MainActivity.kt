@@ -59,7 +59,17 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, onPrimary = Night, background = Night, surface = SurfaceDark)) {
+                val crashFile = remember { java.io.File(filesDir, VinodhamAppClass.CRASH_FILE) }
+                var crash by remember { mutableStateOf(crashFile.takeIf { it.exists() }?.readText()) }
                 AccessGate { VinodhamApp() }
+                crash?.let { text ->
+                    AlertDialog(
+                        onDismissRequest = { crashFile.delete(); crash = null },
+                        confirmButton = { TextButton(onClick = { crashFile.delete(); crash = null }) { Text("Close") } },
+                        title = { Text("App crashed last time") },
+                        text = { Text(text.take(1500), style = MaterialTheme.typography.bodySmall, modifier = Modifier.verticalScroll(rememberScrollState())) }
+                    )
+                }
             }
         }
     }
