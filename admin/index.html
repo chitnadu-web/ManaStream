@@ -36,6 +36,20 @@ button.secondary{background:var(--raised);color:#fff}button.danger{background:#6
 <section id="app" class="hidden">
 <div class="row"><div id="who" class="small"></div><button id="signout" class="secondary">Sign out</button></div>
 
+<div class="panel" id="accessPanel">
+<h2>Access PINs</h2>
+<p class="small">Create six-digit PINs for viewers. Users choose their own profile name in the app; you control the PIN, expiry and device limit here.</p>
+<div class="grid">
+<div><label>Label / recipient (optional)</label><input id="pinNote" maxlength="80" placeholder="e.g. Family room"></div>
+<div><label>Maximum devices</label><input id="pinDevices" type="number" min="1" max="20" value="1"></div>
+<div><label>Expiry (optional)</label><input id="pinExpiry" type="datetime-local"></div>
+</div>
+<div class="actions"><button id="createPin">Generate PIN</button><button id="refreshPins" class="secondary">Refresh list</button></div>
+<div id="pinMsg" class="notice">PINs are managed here. The user enters their own name plus the PIN you provide.</div>
+<div class="row" style="margin-top:14px"><strong>Issued PINs</strong><span id="pinCount" class="status">0 PINs</span></div>
+<div id="pinList"></div>
+</div>
+
 <div class="panel">
 <h2>CloudStream plugins</h2>
 <p class="small">Paste a CloudStream repository link, tick the plugins you want, and add them. The app installs them automatically and shows them in the tab you choose.</p>
@@ -118,7 +132,7 @@ async function showSession(){
  $('who').textContent=(session.user.email||'Signed in')+(isAdmin?'':' (not an admin yet)');
  if(!isAdmin){message('csMsg','This account is not an administrator yet, so it cannot add plugins.');$('check').disabled=true;$('save').disabled=true;return}
  $('check').disabled=false;$('save').disabled=false;
- await loadAdded();await loadSources();await loadUpdate();
+ await loadAdded();await loadSources();await loadUpdate();await loadAccessCodes();
 }
 
 let latestBuild=null;
@@ -183,6 +197,32 @@ async function loadAdded(){
  $('addedList').querySelectorAll('[data-ptoggle]').forEach(b=>b.onclick=async()=>{await db.from('cs_plugins').update({enabled:b.dataset.on!=='true'}).eq('id',b.dataset.ptoggle);await loadAdded()});
  $('addedList').querySelectorAll('[data-pdel]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this plugin?'))return;await db.from('cs_plugins').delete().eq('id',b.dataset.pdel);await loadAdded()});
 }
+
+async function loadAccessCodes(){
+ const {data,error}=await db.from('access_codes').select('code,note,enabled,expires_at,max_devices,created_at,device_activations(device_id)').order('created_at',{ascending:false});
+ if(error){message('pinMsg','Could not load PINs: '+error.message+' (apply migration 012_access_code_admin.sql first)');return}
+ $('pinCount').textContent=data.length+' PINs';
+ $('pinList').innerHTML=data.length?data.map(p=>{
+  const used=(p.device_activations||[]).length,expired=p.expires_at&&new Date(p.expires_at)<new Date();
+  return '<div class="item"><div class="grow"><strong style="font-size:18px;letter-spacing:.12em">'+esc(p.code)+'</strong> <span class="small">'+esc(p.note||'No label')+'</span><div class="small">'+used+'/'+p.max_devices+' devices • '+(p.enabled?'Enabled':'Disabled')+(expired?' • Expired':'')+(p.expires_at?' • Expires '+esc(new Date(p.expires_at).toLocaleString()):' • No expiry')+'</div></div><button class="secondary" data-pin-toggle="'+esc(p.code)+'" data-enabled="'+p.enabled+'">'+(p.enabled?'Disable':'Enable')+'</button><button class="danger" data-pin-delete="'+esc(p.code)+'">Delete</button></div>';
+ }).join(''):'<p>No PINs created yet.</p>';
+ $('pinList').querySelectorAll('[data-pin-toggle]').forEach(b=>b.onclick=async()=>{const {error}=await db.from('access_codes').update({enabled:b.dataset.enabled!=='true'}).eq('code',b.dataset.pinToggle);message('pinMsg',error?'Update failed: '+error.message:'PIN status updated.');if(!error)await loadAccessCodes()});
+ $('pinList').querySelectorAll('[data-pin-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this PIN and its device activations?'))return;const {error}=await db.from('access_codes').delete().eq('code',b.dataset.pinDelete);message('pinMsg',error?'Delete failed: '+error.message:'PIN deleted.');if(!error)await loadAccessCodes()});
+}
+$('createPin').onclick=async()=>{
+ const note=$('pinNote').value.trim(),max=parseInt($('pinDevices').value,10),raw=$('pinExpiry').value;
+ if(!Number.isInteger(max)||max<1||max>20){message('pinMsg','Maximum devices must be between 1 and 20.');return}
+ let code='';
+ try{
+  const bytes=new Uint32Array(1);crypto.getRandomValues(bytes);code=String(bytes[0]%1000000).padStart(6,'0');
+  const row={code,note,enabled:true,max_devices:max,expires_at:raw?new Date(raw).toISOString():null};
+  const {error}=await db.from('access_codes').insert(row);
+  if(error){message('pinMsg',error.code==='23505'?'PIN collision. Please generate another.':'Could not create PIN: '+error.message);return}
+  message('pinMsg','New PIN: '+code+' — copy it and give it to the user. It will not be hidden in this admin list.');
+  $('pinNote').value='';$('pinExpiry').value='';await loadAccessCodes();
+ }catch(e){message('pinMsg','Could not create PIN: '+e.message)}
+};
+$('refreshPins').onclick=loadAccessCodes;
 
 async function loadSources(){
  const {data,error}=await db.from('source_catalog').select('*').neq('type','CloudStream repository').order('name');
