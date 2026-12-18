@@ -239,6 +239,8 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
     val scope = rememberCoroutineScope()
     var providers by remember { mutableStateOf<List<MainAPI>>(emptyList()) }
     var titles by remember { mutableStateOf<List<ProviderTitle>>(emptyList()) }
+    var m3uItems by remember { mutableStateOf<List<BackendMedia>>(emptyList()) }
+    var selectedM3u by remember { mutableStateOf<BackendMedia?>(null) }
     var query by remember { mutableStateOf("") }
     var language by remember { mutableStateOf("All") }
     var loading by remember { mutableStateOf(true) }
@@ -254,6 +256,18 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
             status = ""
             val found = mutableListOf<ProviderTitle>()
             val problems = mutableListOf<String>()
+            try {
+                val kind = when (tab) {
+                    "Movies" -> "MOVIE"
+                    "Series" -> "SERIES"
+                    "Sports" -> "SPORTS"
+                    else -> "LIVE_TV"
+                }
+                m3uItems = withContext(Dispatchers.IO) { loadBackendMedia(context).filter { it.kind == kind } }
+            } catch (failure: Throwable) {
+                problems += "M3U sources: " + (failure.message ?: failure.javaClass.simpleName)
+                m3uItems = emptyList()
+            }
             for (api in providers) {
                 try {
                     val items = withContext(Dispatchers.IO) {
@@ -332,6 +346,21 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
         return
     }
 
+    selectedM3u?.let { media ->
+        Column(Modifier.fillMaxSize().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = { selectedM3u = null }) { Text("Back to " + tab, color = Aqua) }
+            Text(media.title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Original M3U source: " + media.source, color = Muted, style = MaterialTheme.typography.labelSmall)
+            ChannelPlayer(
+                media.streamUrl,
+                media.title,
+                Modifier.fillMaxWidth().weight(1f),
+                profile = if (tab == "Live TV" || tab == "Sports") PlaybackProfile.LIVE else PlaybackProfile.VOD
+            )
+        }
+        return
+    }
+
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("$tab • All approved providers", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -351,8 +380,17 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
         if (status.isNotBlank()) Text(status, color = Color(0xFFFFB000), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-        val visible = titles.filter { language == "All" || titleLanguage(it) == language }
-        if (providers.isNotEmpty()) {
+        val visible = titles.filter {
+            (language == "All" || titleLanguage(it) == language) &&
+                (query.isBlank() || it.item.name.contains(query, true) || it.api.name.contains(query, true))
+        }
+        val visibleM3u = m3uItems.filter { media ->
+            val languageMatches = language == "All" || movieLanguage(media) == language
+            val queryMatches = query.isBlank() || media.title.contains(query, true) ||
+                media.group.contains(query, true) || media.language.contains(query, true) || media.source.contains(query, true)
+            languageMatches && queryMatches
+        }
+        if (providers.isNotEmpty() || m3uItems.isNotEmpty()) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(132.dp),
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -360,7 +398,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(visible, key = { titleIdentity(it) }) { entry ->
+                items(visible, key = { "cloudstream:" + titleIdentity(it) }) { entry ->
                     Column(Modifier.clickable {
                         scope.launch {
                             loading = true
@@ -385,10 +423,31 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                         if (detected != "Other") Text(detected, color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
+                items(visibleM3u, key = { "m3u:" + it.streamUrl }) { media ->
+                    Column(Modifier.fillMaxWidth().clickable { selectedM3u = media }) {
+                        Surface(
+                            color = SurfaceDark,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                        ) {
+                            if (media.logo.isNotBlank()) {
+                                AsyncImage(model = media.logo, contentDescription = media.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            } else {
+                                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    Text("V", color = Aqua, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                        Text(media.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                        Text("M3U • " + media.source, color = Aqua, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                        val detected = movieLanguage(media)
+                        if (detected != "Other") Text(detected, color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         } else {
             androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                Text(if (loading) "Loading approved providers…" else "No provider titles available.", color = Muted)
+                Text(if (loading) "Loading approved sources…" else "No titles available from the selected sources.", color = Muted)
             }
         }
         detail?.let { loaded ->
@@ -409,12 +468,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                 }
             }
         }
-        // Render the existing screen only as a fallback when the approved-provider
-        // catalogue has no results. Appending it after the provider grid created
-        // two vertically stacked catalogues on every content tab.
-        if (!loading && titles.isEmpty()) {
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        }
+        // CloudStream and M3U entries are rendered together in the single category grid above.
     }
 }
 
