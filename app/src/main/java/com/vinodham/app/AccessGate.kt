@@ -101,7 +101,10 @@ fun AccessGate(content: @Composable () -> Unit) {
             } else {
                 fun submit() {
                     val code = input.trim()
-                    if (code.isEmpty()) return
+                    if (code.length != 6) {
+                        message = "Enter the 6-digit code."
+                        return
+                    }
                     scope.launch {
                         checking = true
                         message = ""
@@ -119,10 +122,11 @@ fun AccessGate(content: @Composable () -> Unit) {
                 }
                 OutlinedTextField(
                     value = input,
-                    onValueChange = { input = it },
+                    onValueChange = { value -> input = value.filter { it.isDigit() }.take(6) },
                     singleLine = true,
-                    label = { Text("Access code") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+                    label = { Text("6-digit access code") },
+                    trailingIcon = { if (input.isNotEmpty()) TextButton(onClick = { input = input.dropLast(1) }) { Text("⌫", color = Aqua) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                     modifier = Modifier.fillMaxWidth()
                 )
