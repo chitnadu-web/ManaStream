@@ -23,7 +23,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
 
-data class AkashSource(val name: String, val url: String, val type: String, val status: String = "Not checked")
+data class AkashSource(val name: String, val url: String, val type: String, val status: String = "Not checked", val category: String = "Telugu")
 
 private val cloudStreamCatalog = listOf(
     AkashSource("CNC Verse", "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json", "CloudStream repository"),
@@ -38,14 +38,14 @@ private fun loadSavedSources(context: Context): List<AkashSource> {
         val array = org.json.JSONArray(raw)
         (0 until array.length()).map { i ->
             val item = array.getJSONObject(i)
-            AkashSource(item.optString("name"), item.optString("url"), item.optString("type"), item.optString("status", "Not checked"))
+            AkashSource(item.optString("name"), item.optString("url"), item.optString("type"), item.optString("status", "Not checked"), item.optString("category", "Telugu"))
         }
     } catch (_: Exception) { emptyList() }
 }
 
 private fun saveSources(context: Context, sources: List<AkashSource>) {
     val array = org.json.JSONArray()
-    sources.forEach { array.put(JSONObject().put("name", it.name).put("url", it.url).put("type", it.type).put("status", it.status)) }
+    sources.forEach { array.put(JSONObject().put("name", it.name).put("url", it.url).put("type", it.type).put("status", it.status).put("category", it.category)) }
     context.getSharedPreferences("vinodham_sources", Context.MODE_PRIVATE).edit().putString("sources", array.toString()).apply()
 }
 
@@ -90,6 +90,7 @@ fun SourceManagerScreen() {
     var name by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var url by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var type by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("M3U / M3U8") }
+    var category by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Telugu") }
     var saved by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(loadSavedSources(context)) }
     var checking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     var notice by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("Add authorised M3U playlists, CloudStream repositories or EPG feeds.") }
@@ -136,6 +137,15 @@ fun SourceManagerScreen() {
                         NavChip(option, type == option) { type = option }
                     }
                 }
+                if (type == "M3U / M3U8") {
+                    Text("Playlist category", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam", "Sports").forEach { option ->
+                            NavChip(option, category == option) { category = option }
+                        }
+                    }
+                    Text("Choose the language/category for this playlist. Sports playlists appear under Sports.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
                 Button(onClick = {
                     val cleanUrl = url.trim()
                     if (name.isBlank() || !cleanUrl.startsWith("https://")) {
@@ -143,7 +153,7 @@ fun SourceManagerScreen() {
                     } else if (saved.any { it.url == cleanUrl }) {
                         notice = "That source is already saved."
                     } else {
-                        val updated = saved + AkashSource(name.trim(), cleanUrl, type)
+                        val updated = saved + AkashSource(name.trim(), cleanUrl, type, category = if (type == "M3U / M3U8") category else "General")
                         saved = updated
                         saveSources(context, updated)
                         name = ""; url = ""
@@ -166,7 +176,7 @@ fun SourceManagerScreen() {
                 Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(source.name, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(source.type, color = Aqua, style = MaterialTheme.typography.labelSmall)
+                        Text("${source.type} • ${source.category}", color = Aqua, style = MaterialTheme.typography.labelSmall)
                         Text(source.url, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                         Text(source.status, color = if (source.status.startsWith("Connected") || source.status.startsWith("Repository reachable")) Aqua else Muted, style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
