@@ -110,6 +110,7 @@ fun VinodhamPlayer(
     var buffering by remember { mutableStateOf(player.playbackState == Player.STATE_BUFFERING) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    var isLive by remember { mutableStateOf(player.isCurrentMediaItemLive) }
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     var tracks by remember { mutableStateOf(player.currentTracks) }
     var showTracks by remember { mutableStateOf(false) }
@@ -126,6 +127,7 @@ fun VinodhamPlayer(
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onPlaybackStateChanged(state: Int) { buffering = state == Player.STATE_BUFFERING }
             override fun onTracksChanged(newTracks: Tracks) { tracks = newTracks }
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { isLive = player.isCurrentMediaItemLive }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
@@ -140,6 +142,7 @@ fun VinodhamPlayer(
         while (true) {
             position = player.currentPosition
             duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+            isLive = player.isCurrentMediaItemLive
             delay(500)
         }
     }
@@ -193,12 +196,12 @@ fun VinodhamPlayer(
                 if (!embedded) Spacer(Modifier.width(44.dp))
             }
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (embedded) 28.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (duration > 0) SkipButton("⟲ 10") { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touch++ }
+                if (!isLive && player.isCurrentMediaItemSeekable && duration > 0) SkipButton("⟲ 10") { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touch++ }
                 Surface(
                     color = Accent, shape = CircleShape,
                     modifier = Modifier.size(72.dp).clickable { if (player.isPlaying) player.pause() else player.play(); touch++ }
                 ) { Box(contentAlignment = Alignment.Center) { Text(if (isPlaying) "Ⅱ" else "▶", color = Color(0xFF101714), fontSize = 27.sp, fontWeight = FontWeight.Bold) } }
-                if (duration > 0) SkipButton("10 ⟳") { player.seekTo(player.currentPosition + 10_000); touch++ }
+                if (!isLive && player.isCurrentMediaItemSeekable && duration > 0) SkipButton("10 ⟳") { player.seekTo(player.currentPosition + 10_000); touch++ }
             }
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -207,25 +210,31 @@ fun VinodhamPlayer(
                     .padding(horizontal = 22.dp, vertical = 14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatTime(position), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    if (duration > 0) Slider(
-                        value = scrubbing ?: if (duration > 0) position.toFloat() / duration else 0f,
-                        onValueChange = { scrubbing = it; touch++ },
-                        onValueChangeFinished = {
-                            scrubbing?.let { player.seekTo((it * duration).toLong()) }
-                            scrubbing = null
-                        },
-                        enabled = duration > 0,
-                        colors = SliderDefaults.colors(
-                            thumbColor = Accent,
-                            activeTrackColor = Accent,
-                            inactiveTrackColor = Color(0xFF59645D),
-                            activeTickColor = Accent,
-                            inactiveTickColor = Color(0xFF59645D)
-                        ),
-                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
-                    ) else Spacer(Modifier.weight(1f))
-                    Text(if (duration > 0) formatTime(duration) else "● LIVE", color = if (duration > 0) PlayerMuted else Color(0xFFE36D62), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    if (isLive) {
+                        Spacer(Modifier.weight(1f))
+                        Text("● LIVE", color = Color(0xFFE36D62), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                    } else {
+                        Text(formatTime(position), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        if (duration > 0 && player.isCurrentMediaItemSeekable) Slider(
+                            value = scrubbing ?: (position.toFloat() / duration).coerceIn(0f, 1f),
+                            onValueChange = { scrubbing = it; touch++ },
+                            onValueChangeFinished = {
+                                scrubbing?.let { player.seekTo((it * duration).toLong()) }
+                                scrubbing = null
+                            },
+                            enabled = duration > 0,
+                            colors = SliderDefaults.colors(
+                                thumbColor = Accent,
+                                activeTrackColor = Accent,
+                                inactiveTrackColor = Color(0xFF59645D),
+                                activeTickColor = Accent,
+                                inactiveTickColor = Color(0xFF59645D)
+                            ),
+                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+                        ) else Spacer(Modifier.weight(1f))
+                        Text(if (duration > 0) formatTime(duration) else "--:--", color = PlayerMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                     if (!embedded) BarAction("🔓", "Lock") { locked = true; controlsVisible = true; touch++ }
