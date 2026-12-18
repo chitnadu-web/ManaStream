@@ -197,6 +197,7 @@ function clearForm(){$('editid').value='';$('name').value='';$('url').value='';$
 $('cancel').onclick=clearForm;
 $('save').onclick=async()=>{
  const id=$('editid').value,name=$('name').value.trim(),url=$('url').value.trim();
+ if(!url&&$('m3uFile').files[0]){await uploadM3u();return}
  if(!name||!url.startsWith('https://')){message('appmsg','Enter a source name and a valid HTTPS URL.');return}
  const row={name,url,type:$('type').value,category:$('category').value.trim()||'General',updated_at:new Date().toISOString()};
  const r=id?await db.from('source_catalog').update(row).eq('id',id):await db.from('source_catalog').insert(row);
@@ -209,7 +210,7 @@ $('saveUpd').onclick=async()=>{
  const {error}=await db.from('app_updates').upsert(row,{onConflict:'version_code'});
  message('updInfo',error?'Save failed: '+error.message:'Saved update '+row.version_name+'. Apps will now offer it.');
 };
-$('uploadM3u').onclick=async()=>{
+const uploadM3u=async()=>{
  const file=$('m3uFile').files[0],name=$('name').value.trim();
  if(!file||!name){message('appmsg','Choose a file and enter a Source name.');return}
  const path=Date.now()+'-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.m3u';
@@ -221,6 +222,7 @@ $('uploadM3u').onclick=async()=>{
  if(r.error){message('appmsg','Saved file but could not add source: '+r.error.message);return}
  message('appmsg','Playlist uploaded and added. The app will list its channels.');$('m3uFile').value='';clearForm();await loadSources();
 };
+$('uploadM3u').onclick=uploadM3u;
 $('signin').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});message('authmsg',error?error.message:'Signed in.');if(!error)await showSession()};
 $('signout').onclick=async()=>{await db.auth.signOut();await showSession()};
 db.auth.onAuthStateChange(()=>showSession());showSession();
