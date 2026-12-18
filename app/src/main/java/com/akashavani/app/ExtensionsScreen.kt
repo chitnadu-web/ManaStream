@@ -104,7 +104,6 @@ private fun ExtensionInstallControls(key: String, url: String, onOpen: (MainAPI)
                     if (reload) CloudStreamPluginLoader.reload(context, file) else CloudStreamPluginLoader.providersFor(context, file)
                 }
                 status = ""
-                if (reload) apis?.firstOrNull()?.let { onInstalled(tabsFor(it).first()) }
             } catch (e: Throwable) {
                 status = e.message ?: "Provider failed to load."
             } finally {
