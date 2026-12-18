@@ -179,7 +179,7 @@ fun BackendMediaScreen(kind: String) {
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Search your collection") }, placeholder = { Text("Title, category or language") }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Aqua, cursorColor = Aqua, focusedLabelColor = Aqua))
         if (selected != null) {
-            ChannelPlayer(selected!!.streamUrl, selected!!.title, Modifier.fillMaxWidth().height(250.dp).padding(bottom = 4.dp), profile = PlaybackProfile.VOD)
+            ChannelPlayer(selected!!.streamUrl, selected!!.title, Modifier.fillMaxWidth().height(250.dp).padding(bottom = 4.dp), profile = if (kind == "SPORTS") PlaybackProfile.LIVE else PlaybackProfile.VOD)
             TextButton(onClick = { selected = null }) { Text("Back to catalogue", color = Aqua) }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
