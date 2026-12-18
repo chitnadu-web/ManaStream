@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
@@ -178,10 +179,36 @@ fun BackendMediaScreen(kind: String) {
         error?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(11.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             items(filtered, key = { it.streamUrl }) { media ->
-                Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable { selected = media }) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(media.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(listOf(media.group, media.language).filter { it.isNotBlank() }.joinToString(" • "), color = Muted, style = MaterialTheme.typography.labelSmall)
+                Surface(
+                    color = SurfaceDark,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { selected = media }
+                ) {
+                    Row(
+                        Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        if (media.logo.isNotBlank()) {
+                            AsyncImage(
+                                model = media.logo,
+                                contentDescription = media.title,
+                                modifier = Modifier.size(width = 76.dp, height = 104.dp).clip(RoundedCornerShape(12.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Box(
+                                Modifier.size(width = 76.dp, height = 104.dp).background(SurfaceRaised, RoundedCornerShape(12.dp)),
+                                contentAlignment = androidx.compose.ui.Alignment.Center
+                            ) {
+                                Text("V", color = Aqua, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(media.title, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                            Text(listOf(media.group, media.language).filter { it.isNotBlank() }.joinToString("  ·  "), color = Muted, style = MaterialTheme.typography.labelSmall)
+                            Text("VIEW DETAILS  →", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        }
                     }
                 }
             }
