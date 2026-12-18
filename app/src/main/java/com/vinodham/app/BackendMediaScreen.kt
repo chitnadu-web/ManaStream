@@ -41,6 +41,7 @@ private fun classifyPlaylistEntry(sourceCategory: String, group: String, title: 
     val category = sourceCategory.trim().lowercase()
     when (category) {
         "sports", "sport", "live sports", "sports tv" -> return "SPORTS"
+        "telugu", "hindi", "english", "tamil", "kannada", "malayalam" -> return "LIVE_TV"
         "movies", "movie", "films", "film", "vod" -> return "MOVIE"
         "series", "web series", "shows" -> return "SERIES"
         "live tv", "livetv", "television", "general" -> return "LIVE_TV"
@@ -120,6 +121,7 @@ internal suspend fun loadBackendMedia(context: Context): List<BackendMedia> = wi
                     group = Regex("""group-title="([^"]*)"""", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1) ?: playlist.name
                     logo = Regex("""tvg-logo="([^"]*)"""", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1).orEmpty()
                     language = Regex("""tvg-language="([^"]*)"""", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1).orEmpty()
+                    if (language.isBlank() && playlist.category.lowercase() in setOf("telugu", "hindi", "english", "tamil", "kannada", "malayalam")) language = playlist.category
                     metadata = line
                 } else if (title.isNotBlank() && line.isNotBlank() && !line.startsWith("#")) {
                     if (line.startsWith("https://", true) || line.startsWith("http://", true)) {
