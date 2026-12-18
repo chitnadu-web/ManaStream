@@ -230,6 +230,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
     var status by remember { mutableStateOf("") }
     var browsing by remember { mutableStateOf<Pair<MainAPI, SearchResponse>?>(null) }
     var detail by remember { mutableStateOf<LoadResponse?>(null) }
+    var detailApi by remember { mutableStateOf<MainAPI?>(null) }
     var target by remember { mutableStateOf<Pair<MainAPI, PlayTarget>?>(null) }
 
     fun loadCatalogue(search: String? = null) {
@@ -357,7 +358,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                                 when (loaded) {
                                     is MovieLoadResponse -> target = entry.api to PlayTarget(loaded.name, loaded.dataUrl)
                                     is LiveStreamLoadResponse -> target = entry.api to PlayTarget(loaded.name, loaded.dataUrl)
-                                    else -> detail = loaded
+                                    else -> { detail = loaded; detailApi = entry.api }
                                 }
                             } catch (failure: Throwable) {
                                 status = "${entry.api.name}: ${failure.message ?: "Unable to load title"}"
@@ -381,19 +382,17 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
         }
         detail?.let { loaded ->
             Column(Modifier.fillMaxWidth().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { detail = null }) { Text("Close", color = Aqua) }
+                OutlinedButton(onClick = { detail = null; detailApi = null }) { Text("Close", color = Aqua) }
                 Text(loaded.name, color = Color.White, style = MaterialTheme.typography.titleLarge)
                 loaded.plot?.let { Text(it, color = Muted, maxLines = 4) }
                 when (loaded) {
-                    is MovieLoadResponse -> Button(onClick = { target = (providers.firstOrNull { it.name == loaded.apiName } ?: providers.first()) to PlayTarget(loaded.name, loaded.dataUrl) }) { Text("Play") }
-                    is LiveStreamLoadResponse -> Button(onClick = { target = (providers.firstOrNull { it.name == loaded.apiName } ?: providers.first()) to PlayTarget(loaded.name, loaded.dataUrl) }) { Text("Play") }
+                    is MovieLoadResponse -> Button(onClick = { detailApi?.let { target = it to PlayTarget(loaded.name, loaded.dataUrl) } }) { Text("Play") }
+                    is LiveStreamLoadResponse -> Button(onClick = { detailApi?.let { target = it to PlayTarget(loaded.name, loaded.dataUrl) } }) { Text("Play") }
                     is TvSeriesLoadResponse -> EpisodeList(loaded.episodes) { episode ->
-                        val api = providers.firstOrNull { it.name == loaded.apiName } ?: providers.first()
-                        target = api to PlayTarget("${loaded.name} • ${episode.name ?: "Episode"}", episode.data)
+                        detailApi?.let { target = it to PlayTarget("${loaded.name} • ${episode.name ?: "Episode"}", episode.data) }
                     }
                     is AnimeLoadResponse -> EpisodeList(loaded.episodes.values.flatten()) { episode ->
-                        val api = providers.firstOrNull { it.name == loaded.apiName } ?: providers.first()
-                        target = api to PlayTarget("${loaded.name} • ${episode.name ?: "Episode"}", episode.data)
+                        detailApi?.let { target = it to PlayTarget("${loaded.name} • ${episode.name ?: "Episode"}", episode.data) }
                     }
                     else -> Text("This content type is not supported yet.", color = Muted)
                 }
