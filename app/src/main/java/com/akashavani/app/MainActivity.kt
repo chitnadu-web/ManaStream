@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun AkashavaniApp() {
     var selected by remember { mutableStateOf("Home") }
-    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "Providers", "Repositories", "Extensions", "Sources", "My List")
+    val tabs = listOf("Home", "Live TV", "Movies", "Series", "Sports", "Sources", "My List")
     MaterialTheme(colorScheme = darkColorScheme(primary = Aqua, background = Night, surface = SurfaceDark)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
             if (maxWidth < 700.dp) {

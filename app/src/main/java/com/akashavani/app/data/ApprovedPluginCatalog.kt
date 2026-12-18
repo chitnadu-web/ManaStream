@@ -26,6 +26,8 @@ internal data class ApprovedPlugin(
     val sha256: String
 )
 
+internal data class SelectedPlugin(val internalName: String, val displayName: String, val downloadUrl: String, val tab: String)
+
 internal object ApprovedPluginCatalog {
     private const val TABLE = "cloudstream_plugin_catalog"
     private const val SELECT =
@@ -38,6 +40,23 @@ internal object ApprovedPluginCatalog {
         try {
             val response = readSuccessfulResponse(connection)
             parsePlugins(JSONArray(response))
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Plugins the admin picked in the backend: installed automatically by the app. */
+    suspend fun fetchSelected(): List<SelectedPlugin> = withContext(Dispatchers.IO) {
+        val endpoint = URL(
+            "${BuildConfig.SUPABASE_URL}/rest/v1/cs_plugins" +
+                "?select=internal_name,display_name,download_url,tab&enabled=eq.true&order=display_name.asc"
+        )
+        val connection = openSupabase(endpoint)
+        try {
+            val rows = JSONArray(readSuccessfulResponse(connection))
+            (0 until rows.length()).map { rows.getJSONObject(it) }.map {
+                SelectedPlugin(it.getString("internal_name"), it.getString("display_name"), it.getString("download_url"), it.getString("tab"))
+            }.filter { it.downloadUrl.startsWith("https://") }
         } finally {
             connection.disconnect()
         }

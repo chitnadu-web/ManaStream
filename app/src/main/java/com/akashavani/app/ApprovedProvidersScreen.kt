@@ -187,32 +187,38 @@ fun ApprovedProvidersScreen() {
 
 private const val INSTALLING = "installing"
 
-/** Tabs a provider belongs to, derived from the content types it supports. */
-internal fun tabsFor(api: MainAPI): List<String> {
-    val types = api.supportedTypes
-    val tabs = mutableListOf<String>()
-    if (api.name.contains("sport", true)) tabs += "Sports"
-    if (types.any { it == TvType.Movie || it == TvType.AnimeMovie }) tabs += "Movies"
-    if (types.any { it == TvType.TvSeries || it == TvType.Anime || it == TvType.OVA || it == TvType.AsianDrama || it == TvType.Cartoon }) tabs += "Series"
-    if (TvType.Live in types) tabs += "Live TV"
-    return tabs.ifEmpty { listOf("Movies") }.distinct()
-}
-
-/** Lists installed CloudStream providers that belong to [tab] so the tab can open them directly. */
+/** Plugins picked in the admin page for [tab] are installed automatically and shown as buttons. */
 @Composable
 internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit) {
     val moviesOnly = tab == "Movies"
     val context = LocalContext.current
     var apis by remember { mutableStateOf<List<MainAPI>>(emptyList()) }
     var browsing by remember { mutableStateOf<MainAPI?>(null) }
+    var status by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         CloudStreamRuntime.initialize(context)
-        apis = withContext(Dispatchers.IO) {
-            ApprovedPluginCatalog.pluginDirectory(context).listFiles { f -> f.extension == "cs3" }.orEmpty()
-                .flatMap { file -> runCatching { CloudStreamPluginLoader.providersFor(context, file) }.getOrDefault(emptyList()) }
-                .filter { tab in tabsFor(it) }
+        val loadedApis = mutableListOf<MainAPI>()
+        val problems = mutableListOf<String>()
+        withContext(Dispatchers.IO) {
+            val selected = try {
+                ApprovedPluginCatalog.fetchSelected().filter { it.tab == tab }
+            } catch (e: Throwable) {
+                problems += "Could not reach the backend: ${e.message}"
+                emptyList()
+            }
+            for (plugin in selected) {
+                try {
+                    val file = ApprovedPluginCatalog.installedFile(context, plugin.internalName)
+                        ?: ApprovedPluginCatalog.installFromUrl(context, plugin.internalName, plugin.downloadUrl)
+                    loadedApis += CloudStreamPluginLoader.providersFor(context, file)
+                } catch (e: Throwable) {
+                    problems += "${plugin.displayName}: ${e.message}"
+                }
+            }
         }
+        apis = loadedApis
+        status = problems.joinToString("\n")
     }
 
     browsing?.let { api ->
@@ -229,6 +235,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                 apis.forEach { api -> Button(onClick = { browsing = api }) { Text("Browse ${api.name}") } }
             }
         }
+        if (status.isNotBlank()) Text(status, color = Color(0xFFFFB000), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp))
         androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) { content() }
     }
 }
