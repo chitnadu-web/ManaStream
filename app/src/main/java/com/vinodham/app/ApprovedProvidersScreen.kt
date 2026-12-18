@@ -272,17 +272,23 @@ internal fun ProviderBrowser(api: MainAPI, moviesOnly: Boolean = false, onBack: 
         busy = true
         try {
             val found = LinkedHashMap<String, SearchResponse>()
+            var lastFailure: Throwable? = null
             withContext(Dispatchers.IO) {
-                for (page in api.mainPage.take(4)) {
+                for (page in api.mainPage.take(8)) {
                     try {
                         val home = api.getMainPage(1, MainPageRequest(page.name, page.data, page.horizontalImages))
                         home?.items?.forEach { section -> section.list.forEach { found.putIfAbsent(it.url, it) } }
-                    } catch (_: Throwable) {
+                    } catch (failure: Throwable) {
+                        lastFailure = failure
                     }
                 }
             }
-            results = keep(found.values.toList())
-            if (results.isEmpty()) error = "This provider returned no titles. Try searching."
+            val all = found.values.toList()
+            results = keep(all).ifEmpty { all }
+            if (results.isEmpty()) {
+                val reason = lastFailure?.let { " (${it.javaClass.simpleName}: ${it.message ?: "no details"})" }.orEmpty()
+                error = "This provider returned no titles$reason. Try searching."
+            }
         } finally {
             busy = false
         }
