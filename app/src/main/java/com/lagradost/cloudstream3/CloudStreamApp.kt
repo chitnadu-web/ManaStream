@@ -1,69 +1,87 @@
 package com.lagradost.cloudstream3
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import com.lagradost.api.setContext
+import com.lagradost.cloudstream3.utils.DataStore.getKey
+import com.lagradost.cloudstream3.utils.DataStore.getKeys
+import com.lagradost.cloudstream3.utils.DataStore.removeKey
+import com.lagradost.cloudstream3.utils.DataStore.removeKeys
+import com.lagradost.cloudstream3.utils.DataStore.setKey
 import java.lang.ref.WeakReference
 
 /**
- * Binary-compatible stand-in for upstream CloudStream's `CloudStreamApp`, which newer
- * .cs3 plugins link against. Provides the context and a small key/value store.
+ * Binary-compatible stand-in for upstream CloudStream's application class, which .cs3 plugins
+ * link against for the context and the key/value store.
  */
 class CloudStreamApp {
     companion object {
-        private var _context: WeakReference<Context>? = null
+        var exceptionHandler: Any? = null
 
-        var context: Context?
-            get() = _context?.get()
-            set(value) {
-                _context = value?.let { WeakReference(it) }
-                if (value != null) setContext(WeakReference<Any>(value))
-            }
-
-        private fun prefs() = context?.getSharedPreferences("cloudstream_plugin_data", Context.MODE_PRIVATE)
-
-        private fun key(folder: String, path: String) = "$folder/$path"
-
-        @Suppress("UNCHECKED_CAST")
-        fun <T : Any> getKeyClass(path: String, valueType: Class<T>): T? {
-            val raw = prefs()?.getString(path, null) ?: return null
-            return when (valueType) {
-                String::class.java -> raw as T
-                Int::class.javaObjectType -> raw.toIntOrNull() as T?
-                Long::class.javaObjectType -> raw.toLongOrNull() as T?
-                Boolean::class.javaObjectType -> raw.toBooleanStrictOrNull() as T?
-                Float::class.javaObjectType -> raw.toFloatOrNull() as T?
-                Double::class.javaObjectType -> raw.toDoubleOrNull() as T?
+        /** Use to get activity from Context */
+        tailrec fun Context.getActivity(): Activity? {
+            return when (this) {
+                is Activity -> this
+                is ContextWrapper -> baseContext.getActivity()
                 else -> null
             }
         }
 
+        private var _context: WeakReference<Context>? = null
+        var context
+            get() = _context?.get()
+            set(value) {
+                _context = WeakReference(value)
+                setContext(WeakReference(value))
+            }
+
+        fun <T : Any> getKeyClass(path: String, valueType: Class<T>): T? {
+            return context?.getKey(path, valueType)
+        }
+
         fun <T : Any> setKeyClass(path: String, value: T) {
-            prefs()?.edit()?.putString(path, value.toString())?.apply()
+            context?.setKey(path, value)
+        }
+
+        fun removeKeys(folder: String): Int? {
+            return context?.removeKeys(folder)
         }
 
         fun <T> setKey(path: String, value: T) {
-            val editor = prefs()?.edit() ?: return
-            if (value == null) editor.remove(path) else editor.putString(path, value.toString())
-            editor.apply()
+            context?.setKey(path, value)
         }
 
-        fun <T> setKey(folder: String, path: String, value: T) = setKey(key(folder, path), value)
+        fun <T> setKey(folder: String, path: String, value: T) {
+            context?.setKey(folder, path, value)
+        }
+
+        inline fun <reified T : Any> getKey(path: String, defVal: T?): T? {
+            return context?.getKey(path, defVal)
+        }
+
+        inline fun <reified T : Any> getKey(path: String): T? {
+            return context?.getKey(path)
+        }
+
+        inline fun <reified T : Any> getKey(folder: String, path: String): T? {
+            return context?.getKey(folder, path)
+        }
+
+        inline fun <reified T : Any> getKey(folder: String, path: String, defVal: T?): T? {
+            return context?.getKey(folder, path, defVal)
+        }
+
+        fun getKeys(folder: String): List<String>? {
+            return context?.getKeys(folder)
+        }
+
+        fun removeKey(folder: String, path: String) {
+            context?.removeKey(folder, path)
+        }
 
         fun removeKey(path: String) {
-            prefs()?.edit()?.remove(path)?.apply()
-        }
-
-        fun removeKey(folder: String, path: String) = removeKey(key(folder, path))
-
-        fun getKeys(folder: String): List<String>? =
-            prefs()?.all?.keys?.filter { it.startsWith("$folder/") }
-
-        fun removeKeys(folder: String): Int? {
-            val matching = getKeys(folder) ?: return null
-            val editor = prefs()?.edit() ?: return null
-            matching.forEach { editor.remove(it) }
-            editor.apply()
-            return matching.size
+            context?.removeKey(path)
         }
     }
 }
