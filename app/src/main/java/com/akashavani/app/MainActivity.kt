@@ -95,7 +95,7 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
     when (selected) {
         "Home" -> HomeScreen(modifier, navigate)
         "Live TV" -> ChannelBrowserScreen()
-        "Movies" -> BackendMediaScreen("MOVIE")
+        "Movies" -> InstalledProviderTabs(moviesOnly = true) { BackendMediaScreen("MOVIE") }
         "Series" -> BackendMediaScreen("SERIES")
         "Sports" -> BackendMediaScreen("SPORTS")
         "Providers" -> ApprovedProvidersScreen()

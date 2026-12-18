@@ -2,6 +2,7 @@ package com.akashavani.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,7 +53,9 @@ import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.SearchResponse
+import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
+import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import kotlinx.coroutines.Dispatchers
@@ -184,8 +187,41 @@ fun ApprovedProvidersScreen() {
 
 private const val INSTALLING = "installing"
 
+/** Lists every installed CloudStream provider so a content tab can open it directly. */
 @Composable
-internal fun ProviderBrowser(api: MainAPI, onBack: () -> Unit) {
+internal fun InstalledProviderTabs(moviesOnly: Boolean, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    var apis by remember { mutableStateOf<List<MainAPI>>(emptyList()) }
+    var browsing by remember { mutableStateOf<MainAPI?>(null) }
+
+    LaunchedEffect(Unit) {
+        CloudStreamRuntime.initialize(context)
+        apis = withContext(Dispatchers.IO) {
+            ApprovedPluginCatalog.pluginDirectory(context).listFiles { f -> f.extension == "cs3" }.orEmpty()
+                .flatMap { file -> runCatching { CloudStreamPluginLoader.providersFor(context, file) }.getOrDefault(emptyList()) }
+        }
+    }
+
+    browsing?.let { api ->
+        ProviderBrowser(api, moviesOnly) { browsing = null }
+        return
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        if (apis.isNotEmpty()) {
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                apis.forEach { api -> Button(onClick = { browsing = api }) { Text("Browse ${api.name}") } }
+            }
+        }
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+    }
+}
+
+@Composable
+internal fun ProviderBrowser(api: MainAPI, moviesOnly: Boolean = false, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchResponse>>(emptyList()) }
@@ -208,6 +244,30 @@ internal fun ProviderBrowser(api: MainAPI, onBack: () -> Unit) {
         }
     }
 
+    fun keep(items: List<SearchResponse>) =
+        if (moviesOnly) items.filter { it.type == null || it.type == TvType.Movie || it.type == TvType.AnimeMovie } else items
+
+    LaunchedEffect(api) {
+        if (!api.hasMainPage) return@LaunchedEffect
+        busy = true
+        try {
+            val found = LinkedHashMap<String, SearchResponse>()
+            withContext(Dispatchers.IO) {
+                for (page in api.mainPage.take(4)) {
+                    try {
+                        val home = api.getMainPage(1, MainPageRequest(page.name, page.data, page.horizontalImages))
+                        home?.items?.forEach { section -> section.list.forEach { found.putIfAbsent(it.url, it) } }
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+            results = keep(found.values.toList())
+            if (results.isEmpty()) error = "This provider returned no titles. Try searching."
+        } finally {
+            busy = false
+        }
+    }
+
     target?.let { play ->
         StreamChooser(api, play) { target = null }
         return
@@ -226,7 +286,7 @@ internal fun ProviderBrowser(api: MainAPI, onBack: () -> Unit) {
         if (current == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.weight(1f))
-                Button(enabled = query.isNotBlank() && !busy, onClick = { run { results = api.search(query).orEmpty() } }) { Text("Go") }
+                Button(enabled = query.isNotBlank() && !busy, onClick = { run { results = keep(api.search(query).orEmpty()) } }) { Text("Go") }
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(results) { item ->
