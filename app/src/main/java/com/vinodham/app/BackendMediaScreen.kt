@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,6 +38,19 @@ internal data class BackendMedia(
 )
 
 private data class BackendPlaylist(val name: String, val url: String, val category: String = "General")
+
+private val movieLanguages = listOf("Telugu", "Hindi", "Tamil", "Malayalam", "English")
+
+internal fun movieLanguage(media: BackendMedia): String {
+    val metadata = "${media.language} ${media.group}".lowercase()
+    return when {
+        Regex("""\btelugu\b|తెలుగు""").containsMatchIn(metadata) -> "Telugu"
+        Regex("""\bhindi\b|हिन्दी|हिंदी""").containsMatchIn(metadata) -> "Hindi"
+        Regex("""\btamil\b|தமிழ்""").containsMatchIn(metadata) -> "Tamil"
+        Regex("""\bmalayalam\b|മലയാളം""").containsMatchIn(metadata) -> "Malayalam"
+        else -> "English"
+    }
+}
 
 private fun classifyPlaylistEntry(sourceCategory: String, group: String, title: String, metadata: String): String {
     val category = sourceCategory.trim().lowercase()
@@ -151,6 +166,7 @@ fun BackendMediaScreen(kind: String) {
     var loading by remember(kind) { mutableStateOf(true) }
     var error by remember(kind) { mutableStateOf<String?>(null) }
     var query by remember(kind) { mutableStateOf("") }
+    var selectedLanguage by remember(kind) { mutableStateOf("Telugu") }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -166,7 +182,7 @@ fun BackendMediaScreen(kind: String) {
     }
 
     LaunchedEffect(kind) { refresh() }
-    val filtered = items.filter { it.title.contains(query, true) || it.group.contains(query, true) || it.language.contains(query, true) }
+    val filtered = items.filter { (kind != "MOVIE" || movieLanguage(it) == selectedLanguage) && (it.title.contains(query, true) || it.group.contains(query, true) || it.language.contains(query, true)) }
 
     Column(Modifier.fillMaxSize().background(Night).padding(horizontal = 22.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -180,6 +196,25 @@ fun BackendMediaScreen(kind: String) {
             }
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Search your collection") }, placeholder = { Text("Title, category or language") }, colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Aqua, cursorColor = Aqua, focusedLabelColor = Aqua))
+        if (kind == "MOVIE") {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                movieLanguages.forEach { language ->
+                    FilterChip(
+                        selected = selectedLanguage == language,
+                        onClick = { selectedLanguage = language; selected = null },
+                        label = { Text(language) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Aqua,
+                            selectedLabelColor = Night,
+                            labelColor = Muted
+                        )
+                    )
+                }
+            }
+        }
         if (selected != null) {
             ChannelPlayer(selected!!.streamUrl, selected!!.title, Modifier.fillMaxWidth().height(250.dp).padding(bottom = 4.dp), profile = if (kind == "SPORTS") PlaybackProfile.LIVE else PlaybackProfile.VOD)
             TextButton(onClick = { selected = null }) { Text("Back to catalogue", color = Aqua) }
