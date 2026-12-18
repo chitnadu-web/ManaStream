@@ -248,7 +248,7 @@ private fun EditorialIntro() {
         Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Text("THE WORLD OF ENTERTAINMENT", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 2.1.sp)
+        Text("A VINODHAM ORIGINAL EXPERIENCE", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 2.1.sp)
         Text("Find your\nnext favourite.", color = Paper, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, lineHeight = 37.sp)
         Text("Movies, stories and live moments — all in one place.", color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
@@ -257,7 +257,7 @@ private fun EditorialIntro() {
 @Composable
 private fun FeaturePanel(featured: BackendMedia?, navigate: (String) -> Unit) {
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(350.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(380.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF38443B), Color(0xFF202A25), Color(0xFF111815))))
     ) {
@@ -394,9 +394,9 @@ private fun SectionEyebrow(text: String) {
 
 @Composable
 private fun PosterCard(item: BackendMedia, onClick: () -> Unit) {
-    Column(Modifier.width(138.dp).clickable { onClick() }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.width(148.dp).clickable { onClick() }, verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Box(
-            Modifier.fillMaxWidth().height(194.dp).clip(RoundedCornerShape(15.dp))
+            Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(16.dp))
                 .background(Brush.linearGradient(listOf(SurfaceRaised, SurfaceDark))),
             contentAlignment = Alignment.Center
         ) {
@@ -407,7 +407,7 @@ private fun PosterCard(item: BackendMedia, onClick: () -> Unit) {
             }
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(58.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .72f)))))
         }
-        Text(item.title, color = Paper, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(item.title, color = Paper, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (item.group.isNotBlank()) Text(item.group, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
