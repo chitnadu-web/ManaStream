@@ -185,7 +185,7 @@ fun ApprovedProvidersScreen() {
 private const val INSTALLING = "installing"
 
 @Composable
-private fun ProviderBrowser(api: MainAPI, onBack: () -> Unit) {
+internal fun ProviderBrowser(api: MainAPI, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchResponse>>(emptyList()) }

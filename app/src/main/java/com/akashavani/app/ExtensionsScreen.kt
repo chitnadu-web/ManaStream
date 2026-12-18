@@ -11,6 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.akashavani.app.data.ApprovedPluginCatalog
+import com.akashavani.app.data.CloudStreamPluginLoader
+import com.akashavani.app.data.CloudStreamRuntime
+import com.lagradost.cloudstream3.MainAPI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,12 +84,71 @@ private suspend fun loadCncCatalogue(): ExtensionCatalogue {
 }
 
 @Composable
+private fun ExtensionInstallControls(key: String, url: String, onOpen: (MainAPI) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var apis by remember(key) { mutableStateOf<List<MainAPI>?>(null) }
+    var status by remember(key) { mutableStateOf("") }
+    var busy by remember(key) { mutableStateOf(false) }
+
+    fun load(reload: Boolean) {
+        scope.launch {
+            busy = true
+            try {
+                val file = ApprovedPluginCatalog.installedFile(context, key) ?: return@launch
+                apis = withContext(Dispatchers.IO) {
+                    if (reload) CloudStreamPluginLoader.reload(context, file) else CloudStreamPluginLoader.providersFor(context, file)
+                }
+                status = ""
+            } catch (e: Throwable) {
+                status = e.message ?: "Provider failed to load."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(key) {
+        CloudStreamRuntime.initialize(context)
+        if (ApprovedPluginCatalog.installedFile(context, key) != null) load(false)
+    }
+
+    val loaded = apis
+    if (loaded == null) {
+        Button(enabled = !busy, onClick = {
+            scope.launch {
+                busy = true
+                status = "Installing…"
+                try {
+                    CloudStreamRuntime.initialize(context)
+                    ApprovedPluginCatalog.installFromUrl(context, key, url)
+                    busy = false
+                    load(true)
+                } catch (e: Throwable) {
+                    status = e.message ?: "Install failed."
+                    busy = false
+                }
+            }
+        }) { Text(if (busy) "Working…" else "Install") }
+    } else {
+        loaded.forEach { api -> Button(onClick = { onOpen(api) }) { Text("Open ${api.name}") } }
+        if (loaded.isEmpty()) Text("Installed, but it registered no providers.", color = Muted, style = MaterialTheme.typography.labelSmall)
+    }
+    if (status.isNotBlank()) Text(status, color = Gold, style = MaterialTheme.typography.labelSmall)
+}
+
+@Composable
 fun ExtensionsScreen() {
     var catalogue by remember { mutableStateOf<ExtensionCatalogue?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    var browsing by remember { mutableStateOf<MainAPI?>(null) }
+    browsing?.let { api ->
+        ProviderBrowser(api) { browsing = null }
+        return
+    }
 
     fun refresh() {
         scope.launch {
@@ -117,7 +181,7 @@ fun ExtensionsScreen() {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(catalogue?.name ?: "CNC Repository", color = Color.White, fontWeight = FontWeight.Bold)
                 Text(catalogue?.description ?: "Repository catalogue", color = Muted, style = MaterialTheme.typography.bodySmall)
-                Text("Read-only catalogue • no extension code is downloaded or executed", color = Aqua, style = MaterialTheme.typography.labelSmall)
+                Text("Install a provider to browse and play from it", color = Aqua, style = MaterialTheme.typography.labelSmall)
             }
         }
         OutlinedTextField(
@@ -149,7 +213,7 @@ fun ExtensionsScreen() {
                         if (entry.fileHash.isNotBlank()) Text("SHA: " + entry.fileHash, color = Muted, style = MaterialTheme.typography.labelSmall)
                         Text("Package size: " + if (entry.fileSize > 0) (entry.fileSize / 1024).toString() + " KB" else "not listed",
                             color = Muted, style = MaterialTheme.typography.labelSmall)
-                        Text("Not installed • package execution is disabled in this build", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        ExtensionInstallControls(entry.internalName.ifBlank { entry.name }, entry.url, onOpen = { browsing = it })
                     }
                 }
             }

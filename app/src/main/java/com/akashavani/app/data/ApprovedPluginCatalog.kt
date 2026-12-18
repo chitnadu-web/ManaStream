@@ -52,12 +52,15 @@ internal object ApprovedPluginCatalog {
 
     // Catalogue rows are reviewed in the backend, so the app installs them as listed.
     suspend fun install(context: Context, plugin: ApprovedPlugin): File =
+        installFromUrl(context, plugin.id, plugin.downloadUrl)
+
+    suspend fun installFromUrl(context: Context, key: String, downloadUrl: String): File =
         withContext(Dispatchers.IO) {
             val directory = pluginDirectory(context)
-            val destination = File(directory, "${sha256(plugin.id.toByteArray())}.cs3")
+            val destination = File(directory, "${sha256(key.toByteArray())}.cs3")
             val temporary = File.createTempFile("provider-", ".tmp", directory)
             try {
-                downloadDigest(plugin.downloadUrl, temporary)
+                downloadDigest(downloadUrl, temporary)
                 CloudStreamRuntime.inspectPackage(temporary)
                 if (destination.exists()) {
                     destination.setWritable(true)
@@ -70,8 +73,10 @@ internal object ApprovedPluginCatalog {
             }
         }
 
-    fun installedFile(context: Context, plugin: ApprovedPlugin): File? =
-        File(pluginDirectory(context), "${sha256(plugin.id.toByteArray())}.cs3").takeIf { it.exists() }
+    fun installedFile(context: Context, plugin: ApprovedPlugin): File? = installedFile(context, plugin.id)
+
+    fun installedFile(context: Context, key: String): File? =
+        File(pluginDirectory(context), "${sha256(key.toByteArray())}.cs3").takeIf { it.exists() }
 
     private fun tableUrl(query: String): URL =
         URL("${BuildConfig.SUPABASE_URL}/rest/v1/$TABLE?$query")
