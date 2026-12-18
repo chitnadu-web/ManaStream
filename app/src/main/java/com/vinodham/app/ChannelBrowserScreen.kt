@@ -14,6 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -362,12 +365,24 @@ private fun ChannelList(
                 val active = selected?.streamUrl == channel.streamUrl
                 Surface(
                     color = if (active) Color(0xFF183B40) else SurfaceDark,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().clickable { onSelect(channel) }
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).background(if (active) Aqua.copy(alpha = 0.18f) else SurfaceRaised, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                            Text(channel.name.take(1).uppercase(), color = if (active) Aqua else Color.White, fontWeight = FontWeight.Black)
+                        if (channel.logo.isNotBlank()) {
+                            AsyncImage(
+                                model = channel.logo,
+                                contentDescription = channel.name,
+                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(SurfaceRaised),
+                                contentScale = ContentScale.Fit
+                            )
+                        } else {
+                            Box(
+                                Modifier.size(48.dp).background(if (active) Aqua.copy(alpha = 0.18f) else SurfaceRaised, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(channel.name.take(1).uppercase(), color = if (active) Aqua else Color.White, fontWeight = FontWeight.Black)
+                            }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
