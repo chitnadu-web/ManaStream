@@ -35,9 +35,16 @@ internal data class BackendMedia(
     val kind: String
 )
 
-private data class BackendPlaylist(val name: String, val url: String)
+private data class BackendPlaylist(val name: String, val url: String, val category: String = "General")
 
-private fun classifyPlaylistEntry(group: String, title: String, metadata: String): String {
+private fun classifyPlaylistEntry(sourceCategory: String, group: String, title: String, metadata: String): String {
+    val category = sourceCategory.trim().lowercase()
+    when (category) {
+        "sports", "sport", "live sports", "sports tv" -> return "SPORTS"
+        "movies", "movie", "films", "film", "vod" -> return "MOVIE"
+        "series", "web series", "shows" -> return "SERIES"
+        "live tv", "livetv", "television", "general" -> return "LIVE_TV"
+    }
     val haystack = "$group $title $metadata".lowercase()
     return when {
         Regex("""\\b(sports?|cricket|football|soccer|tennis|live events?)\\b""").containsMatchIn(haystack) -> "SPORTS"
@@ -57,11 +64,11 @@ private suspend fun fetchEnabledPlaylists(context: Context): List<BackendPlaylis
             if (row.optString("type") == "M3U / M3U8") {
                 val url = row.optString("url").trim()
                 if (url.startsWith("https://", true) || url.startsWith("http://", true))
-                    collected += BackendPlaylist(row.optString("name").ifBlank { "Local playlist" }, url)
+                    collected += BackendPlaylist(row.optString("name").ifBlank { "Local playlist" }, url, row.optString("category", "General"))
             }
         }
     } catch (_: Exception) { }
-    val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
+    val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type,category&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
     val connection = (endpoint.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 12000
@@ -78,7 +85,7 @@ private suspend fun fetchEnabledPlaylists(context: Context): List<BackendPlaylis
             val row = rows.getJSONObject(index)
             val url = row.optString("url").trim()
             if (!url.startsWith("https://", true)) null
-            else BackendPlaylist(row.optString("name").ifBlank { "Playlist" }, url)
+            else BackendPlaylist(row.optString("name").ifBlank { "Playlist" }, url, row.optString("category", "General"))
         }
     } catch (_: Exception) {
         // Keep locally saved playlists usable if the remote catalogue is unavailable.
@@ -116,7 +123,7 @@ internal suspend fun loadBackendMedia(context: Context): List<BackendMedia> = wi
                     metadata = line
                 } else if (title.isNotBlank() && line.isNotBlank() && !line.startsWith("#")) {
                     if (line.startsWith("https://", true) || line.startsWith("http://", true)) {
-                        val kind = classifyPlaylistEntry(group, title, metadata)
+                        val kind = classifyPlaylistEntry(playlist.category, group, title, metadata)
                         result += BackendMedia(title, line, group, logo, language, playlist.name, kind)
                     }
                     title = ""
