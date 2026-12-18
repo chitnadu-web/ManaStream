@@ -84,7 +84,7 @@ private suspend fun fetchEnabledPlaylists(context: Context): List<BackendPlaylis
             }
         }
     } catch (_: Exception) { }
-    val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type,category&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
+    val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=id,name,url,type,category&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
     val connection = (endpoint.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 12000
@@ -100,7 +100,7 @@ private suspend fun fetchEnabledPlaylists(context: Context): List<BackendPlaylis
         collected += (0 until rows.length()).mapNotNull { index ->
             val row = rows.getJSONObject(index)
             val url = row.optString("url").trim()
-            if (!url.startsWith("https://", true)) null
+            if (!url.startsWith("https://", true) || !Entitlements.allowsSource(row.optString("id").lowercase())) null
             else BackendPlaylist(row.optString("name").ifBlank { "Playlist" }, url, row.optString("category", "General"))
         }
     } catch (_: Exception) {

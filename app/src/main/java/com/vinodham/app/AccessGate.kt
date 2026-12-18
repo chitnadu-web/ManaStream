@@ -77,13 +77,14 @@ fun AccessGate(content: @Composable () -> Unit) {
             val result = checkAccess(context, saved)
             if (result == "ok") {
                 AppPrefs.touchAccess(context)
+                Entitlements.refresh(context, saved)
                 unlocked = true
             } else {
                 AppPrefs.clearAccess(context)
                 message = explain(result)
             }
         } catch (_: Exception) {
-            if (System.currentTimeMillis() - AppPrefs.lastAccessOk(context) < OFFLINE_GRACE_MS) unlocked = true
+            if (System.currentTimeMillis() - AppPrefs.lastAccessOk(context) < OFFLINE_GRACE_MS) { Entitlements.refresh(context, saved); unlocked = true }
             else message = "Connect to the internet to verify your access code."
         }
         checking = false
@@ -120,6 +121,7 @@ fun AccessGate(content: @Composable () -> Unit) {
                             if (result == "ok") {
                                 AppPrefs.saveAccess(context, code)
                                 AppPrefs.saveProfileName(context, profileName)
+                                Entitlements.refresh(context, code)
                                 unlocked = true
                             } else message = explain(result)
                         } catch (e: Exception) {

@@ -159,12 +159,13 @@ internal fun parseM3uLines(lines: List<String>, source: PlaylistSource): List<Tv
 internal val playlistCategories = listOf("Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam", "Sports")
 
 /** Enabled playlists registered in `source_catalog` are the only source of truth; unknown categories are ignored. */
-internal fun parsePlaylistCatalog(json: String): List<PlaylistSource> {
+internal fun parsePlaylistCatalog(json: String, allowed: ((String) -> Boolean)? = null): List<PlaylistSource> {
     val rows = org.json.JSONArray(json)
     val result = mutableListOf<PlaylistSource>()
     for (i in 0 until rows.length()) {
         val row = rows.optJSONObject(i) ?: continue
         if (row.has("enabled") && !row.optBoolean("enabled", true)) continue
+        if (allowed != null && !allowed(row.optString("id").lowercase())) continue
         val category = playlistCategories.firstOrNull { it.equals(row.optString("category").trim(), ignoreCase = true) } ?: continue
         val url = row.optString("url").trim()
         if (url.startsWith("https://", true)) result += PlaylistSource(row.optString("name").ifBlank { "Playlist" }, url, category)
@@ -177,7 +178,7 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
     val errors = mutableListOf<String>()
     var catalogue: HttpURLConnection? = null
     try {
-        val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=name,url,type,category,enabled&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
+        val endpoint = URL("${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog?select=id,name,url,type,category,enabled&enabled=eq.true&type=eq.M3U%20%2F%20M3U8&order=name.asc")
         catalogue = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 12000; readTimeout = 20000
             setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
@@ -186,7 +187,7 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
         }
         val code = catalogue.responseCode
         if (code !in 200..299) throw IllegalStateException("Catalogue HTTP $code")
-        sources += parsePlaylistCatalog(catalogue.inputStream.bufferedReader().use { it.readText() })
+        sources += parsePlaylistCatalog(catalogue.inputStream.bufferedReader().use { it.readText() }) { Entitlements.allowsSource(it) }
 
     } catch (e: Exception) {
         errors += "Supabase catalogue: ${e.message ?: "unavailable"}"

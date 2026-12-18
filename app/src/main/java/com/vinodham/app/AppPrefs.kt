@@ -11,8 +11,10 @@ internal object AppPrefs {
     fun lastAccessOk(context: Context): Long = prefs(context).getLong("access_ok_at", 0L)
     fun saveAccess(context: Context, code: String) =
         prefs(context).edit().putString("access_code", code).putLong("access_ok_at", System.currentTimeMillis()).apply()
+    fun entitlements(context: Context): String? = prefs(context).getString("entitlements", null)
+    fun saveEntitlements(context: Context, json: String) = prefs(context).edit().putString("entitlements", json).apply()
     fun touchAccess(context: Context) = prefs(context).edit().putLong("access_ok_at", System.currentTimeMillis()).apply()
-    fun clearAccess(context: Context) = prefs(context).edit().remove("access_code").remove("access_ok_at").apply()
+    fun clearAccess(context: Context) = prefs(context).edit().remove("access_code").remove("access_ok_at").remove("entitlements").apply()
 
     fun preferredQuality(context: Context): Int = prefs(context).getInt("quality", 0)
     fun setPreferredQuality(context: Context, value: Int) = prefs(context).edit().putInt("quality", value).apply()
