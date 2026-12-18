@@ -236,7 +236,6 @@ private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit
         if (movies.isNotEmpty()) item { PosterRow("Movies worth your time", "CURATED FOR YOU", movies.take(24), "Movies") { navigate("Movies") } }
         if (series.isNotEmpty()) item { PosterRow("Continue the story", "SERIES & SHOWS", series.take(24), "Series") { navigate("Series") } }
         if (sports.isNotEmpty()) item { PosterRow("The game is on", "SPORTS", sports.take(24), "Sports") { navigate("Sports") } }
-        if (channels.isNotEmpty()) item { PosterRow("Always something live", "LIVE CHANNELS", channels.take(24), "Live TV") { navigate("Live TV") } }
         if (backendItems.isEmpty()) item {
             EmptyCatalogue(navigate)
         }
