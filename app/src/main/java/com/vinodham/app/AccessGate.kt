@@ -67,10 +67,12 @@ fun AccessGate(content: @Composable () -> Unit) {
     var unlocked by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(AppPrefs.accessCode(context) != null) }
     var message by remember { mutableStateOf("") }
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(AppPrefs.accessCode(context).orEmpty()) }
+    var profileName by remember { mutableStateOf(AppPrefs.profileName(context).orEmpty()) }
 
     LaunchedEffect(Unit) {
         val saved = AppPrefs.accessCode(context) ?: return@LaunchedEffect
+        if (AppPrefs.profileName(context).isNullOrBlank()) return@LaunchedEffect
         try {
             val result = checkAccess(context, saved)
             if (result == "ok") {
@@ -95,12 +97,17 @@ fun AccessGate(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(Night), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Image(painterResource(R.drawable.vinodham_logo), "Vinodham", Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)))
-            Text("Enter access code", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+            Text("Welcome to Vinodham", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+            Text("Enter your name and the PIN provided by the admin.", color = Color(0xFFB8C2BC), style = MaterialTheme.typography.bodyMedium)
             if (checking) {
                 CircularProgressIndicator(color = Aqua)
             } else {
                 fun submit() {
                     val code = input.trim()
+                    if (profileName.trim().isBlank()) {
+                        message = "Enter your name."
+                        return
+                    }
                     if (code.length != 6) {
                         message = "Enter the 6-digit code."
                         return
@@ -112,6 +119,7 @@ fun AccessGate(content: @Composable () -> Unit) {
                             val result = checkAccess(context, code)
                             if (result == "ok") {
                                 AppPrefs.saveAccess(context, code)
+                                AppPrefs.saveProfileName(context, profileName)
                                 unlocked = true
                             } else message = explain(result)
                         } catch (e: Exception) {
@@ -121,17 +129,25 @@ fun AccessGate(content: @Composable () -> Unit) {
                     }
                 }
                 OutlinedTextField(
+                    value = profileName,
+                    onValueChange = { profileName = it.take(40) },
+                    singleLine = true,
+                    label = { Text("Your name") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
                     value = input,
                     onValueChange = { value -> input = value.filter { it.isDigit() }.take(6) },
                     singleLine = true,
-                    label = { Text("6-digit access code") },
+                    label = { Text("6-digit admin PIN") },
                     trailingIcon = { if (input.isNotEmpty()) TextButton(onClick = { input = input.dropLast(1) }) { Text("⌫", color = Aqua) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(onClick = { submit() }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Aqua, contentColor = Night)) {
-                    Text("Unlock", fontWeight = FontWeight.Bold)
+                    Text("Continue", fontWeight = FontWeight.Bold)
                 }
             }
             if (message.isNotBlank()) Text(message, color = Color(0xFFFF9B75))
