@@ -392,6 +392,37 @@ private fun ChannelList(
 }
 
 @Composable
+private fun ChannelPlayerSurface(
+    player: Player,
+    title: String,
+    fullScreen: Boolean,
+    onToggleFullScreen: (() -> Unit)?,
+    playbackError: String?,
+    modifier: Modifier
+) {
+    Box(modifier.background(Color.Black)) {
+            VinodhamPlayer(
+            player = player,
+            title = title,
+            subtitle = if (fullScreen) null else "Live TV",
+            onBack = { onToggleFullScreen?.invoke() },
+            embedded = !fullScreen,
+            onToggleFullScreen = onToggleFullScreen,
+            modifier = Modifier.fillMaxSize()
+        )
+        playbackError?.let {
+            Column(
+                Modifier.align(Alignment.Center).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Stream unavailable", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("This stream could not be played. Returning to your catalogue…", color = Color.LightGray, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+
+@Composable
 fun ChannelPlayer(
     streamUrl: String,
     title: String = "",
@@ -422,39 +453,16 @@ fun ChannelPlayer(
         }
     }
 
-    @Composable
-    fun PlayerSurface(containerModifier: Modifier) {
-        Box(containerModifier.background(Color.Black)) {
-            VinodhamPlayer(
-                player = player,
-                title = title,
-                subtitle = if (fullScreen) null else "Live TV",
-                onBack = { onToggleFullScreen?.invoke() },
-                embedded = !fullScreen,
-                onToggleFullScreen = onToggleFullScreen,
-                modifier = Modifier.fillMaxSize()
-            )
-            playbackError?.let {
-                Column(
-                    Modifier.align(Alignment.Center).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Stream unavailable", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("This stream could not be played. Returning to your catalogue…", color = Color.LightGray, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
+
 
     if (fullScreen) {
         Dialog(
             onDismissRequest = { onToggleFullScreen?.invoke() },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
-            PlayerSurface(Modifier.fillMaxSize())
+            ChannelPlayerSurface(player, title, fullScreen, onToggleFullScreen, playbackError, Modifier.fillMaxSize())
         }
     } else {
-        PlayerSurface(modifier)
+        ChannelPlayerSurface(player, title, fullScreen, onToggleFullScreen, playbackError, modifier)
     }
 }
