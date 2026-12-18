@@ -45,6 +45,13 @@ tasks.named("preBuild") { dependsOn(copyCloudStreamLicense) }
 
 dependencies {
     implementation(project(":cloudstream-api"))
+    // Android UI classes that CloudStream plugins link against at load time.
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.preference:preference-ktx:1.2.1")
+    implementation("androidx.cardview:cardview:1.0.0")
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
