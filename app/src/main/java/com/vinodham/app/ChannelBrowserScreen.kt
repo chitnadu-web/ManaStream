@@ -421,6 +421,7 @@ private fun ChannelPlayerSurface(
             }
         }
     }
+}
 
 @Composable
 fun ChannelPlayer(
