@@ -46,14 +46,14 @@ internal object ApprovedPluginCatalog {
     /** Repository manifest URLs the backend admin has enabled: (name, manifestUrl). */
     suspend fun fetchEnabledRepositories(): List<Pair<String, String>> = withContext(Dispatchers.IO) {
         val endpoint = URL(
-            "${BuildConfig.SUPABASE_URL}/rest/v1/cloudstream_repository_catalog" +
-                "?select=name,manifest_url&enabled=eq.true&order=name.asc"
+            "${BuildConfig.SUPABASE_URL}/rest/v1/source_catalog" +
+                "?select=name,url&enabled=eq.true&type=eq.CloudStream%20repository&order=name.asc"
         )
         val connection = openSupabase(endpoint)
         try {
             val rows = JSONArray(readSuccessfulResponse(connection))
             (0 until rows.length()).map { rows.getJSONObject(it) }
-                .map { it.getString("name") to it.getString("manifest_url") }
+                .map { it.getString("name") to it.getString("url") }
                 .filter { it.second.startsWith("https://") }
         } finally {
             connection.disconnect()
