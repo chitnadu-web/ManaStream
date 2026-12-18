@@ -199,7 +199,7 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, navigate:
         "Live TV" -> InstalledProviderTabs("Live TV") { ChannelBrowserScreen() }
         "Movies" -> InstalledProviderTabs("Movies") { BackendMediaScreen("MOVIE") }
         "Series" -> InstalledProviderTabs("Series") { BackendMediaScreen("SERIES") }
-        "Sports" -> InstalledProviderTabs("Sports") { BackendMediaScreen("SPORTS") }
+        "Sports" -> InstalledProviderTabs("Sports") { ChannelBrowserScreen(initialCategory = "Sports") }
         "Providers" -> ApprovedProvidersScreen()
         "Repositories" -> CloudStreamRepositoryScreen()
         "Extensions" -> ExtensionsScreen(onInstalled = navigate)
