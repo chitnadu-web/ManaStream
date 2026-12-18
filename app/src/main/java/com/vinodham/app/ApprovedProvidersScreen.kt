@@ -199,56 +199,212 @@ fun ApprovedProvidersScreen() {
 
 private const val INSTALLING = "installing"
 
-/** Plugins picked in the admin page for [tab] are installed automatically and shown as buttons. */
+private data class ProviderTitle(val api: MainAPI, val item: SearchResponse)
+
+private val catalogueLanguages = listOf("All", "Telugu", "Hindi", "Tamil", "Malayalam", "English")
+
+private fun titleLanguage(title: ProviderTitle): String {
+    val provider = title.api.name.lowercase()
+    val language = title.api.lang.lowercase()
+    val text = "${title.item.name} $provider $language".lowercase()
+    return when {
+        listOf("telugu", "te", "tollywood").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "Telugu"
+        listOf("hindi", "hi", "bollywood").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "Hindi"
+        listOf("tamil", "ta", "kollywood").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "Tamil"
+        listOf("malayalam", "ml", "mollywood").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "Malayalam"
+        listOf("english", "en").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "English"
+        else -> "Other"
+    }
+}
+
+/** Admin-selected plugins for a category load together into one catalogue; each title retains its source API. */
 @Composable
 internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit) {
-    val moviesOnly = tab == "Movies"
     val context = LocalContext.current
-    var apis by remember { mutableStateOf<List<MainAPI>>(emptyList()) }
-    var browsing by remember { mutableStateOf<MainAPI?>(null) }
+    val scope = rememberCoroutineScope()
+    var providers by remember { mutableStateOf<List<MainAPI>>(emptyList()) }
+    var titles by remember { mutableStateOf<List<ProviderTitle>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var language by remember { mutableStateOf("All") }
+    var loading by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("") }
+    var browsing by remember { mutableStateOf<Pair<MainAPI, SearchResponse>?>(null) }
+    var detail by remember { mutableStateOf<LoadResponse?>(null) }
+    var target by remember { mutableStateOf<Pair<MainAPI, PlayTarget>?>(null) }
 
-    LaunchedEffect(Unit) {
-        CloudStreamRuntime.initialize(context)
-        val loadedApis = mutableListOf<MainAPI>()
-        val problems = mutableListOf<String>()
-        withContext(Dispatchers.IO) {
-            val selected = try {
-                ApprovedPluginCatalog.fetchSelected().filter { it.tab == tab }
-            } catch (e: Throwable) {
-                problems += "Could not reach the backend: ${e.message}"
-                emptyList()
-            }
-            for (plugin in selected) {
+    fun loadCatalogue(search: String? = null) {
+        scope.launch {
+            loading = true
+            status = ""
+            val found = mutableListOf<ProviderTitle>()
+            val problems = mutableListOf<String>()
+            for (api in providers) {
                 try {
-                    val file = ApprovedPluginCatalog.installedFile(context, plugin.internalName)
-                        ?: ApprovedPluginCatalog.installFromUrl(context, plugin.internalName, plugin.downloadUrl)
-                    loadedApis += CloudStreamPluginLoader.providersFor(context, file)
-                } catch (e: Throwable) {
-                    problems += "${plugin.displayName}: ${e.javaClass.simpleName} ${e.message ?: ""}".trim()
+                    val items = withContext(Dispatchers.IO) {
+                        if (!search.isNullOrBlank()) api.search(search).orEmpty()
+                        else {
+                            val pageItems = mutableListOf<SearchResponse>()
+                            if (api.hasMainPage) {
+                                api.mainPage.take(8).forEach { page ->
+                                    try {
+                                        val home = api.getMainPage(1, MainPageRequest(page.name, page.data, page.horizontalImages))
+                                        home?.items?.forEach { section -> pageItems.addAll(section.list) }
+                                    } catch (failure: Throwable) {
+                                        problems += "${api.name}: ${failure.message ?: failure.javaClass.simpleName}"
+                                    }
+                                }
+                            }
+                            pageItems
+                        }
+                    }
+                    val relevant = when (tab) {
+                        "Movies" -> items.filter { it.type == null || it.type == TvType.Movie || it.type == TvType.AnimeMovie }
+                        "Series" -> items.filter { it.type == null || it.type == TvType.TvSeries || it.type == TvType.Anime }
+                        else -> items
+                    }
+                    (if (relevant.isNotEmpty()) relevant else if (tab == "Sports") items else emptyList())
+                        .forEach { found.add(ProviderTitle(api, it)) }
+                } catch (failure: Throwable) {
+                    problems += "${api.name}: ${failure.javaClass.simpleName}: ${failure.message ?: "request failed"}"
                 }
             }
+            titles = found.distinctBy { "${it.api.name.lowercase()}|${it.item.url}" }
+            status = buildString {
+                append("${titles.size} titles from ${providers.size} providers")
+                if (problems.isNotEmpty()) append("\n").append(problems.distinct().joinToString("\n"))
+                if (titles.isEmpty() && problems.isEmpty()) append("\nNo titles were returned by the selected providers.")
+            }
+            loading = false
         }
-        apis = loadedApis
-        status = problems.joinToString("\n")
     }
 
-    browsing?.let { api ->
-        ProviderBrowser(api, moviesOnly) { browsing = null }
+    LaunchedEffect(tab) {
+        loading = true
+        try {
+            CloudStreamRuntime.initialize(context)
+            val selected = withContext(Dispatchers.IO) {
+                ApprovedPluginCatalog.fetchSelected().filter { it.tab.equals(tab, ignoreCase = true) }
+            }
+            val loaded = mutableListOf<MainAPI>()
+            val failures = mutableListOf<String>()
+            withContext(Dispatchers.IO) {
+                selected.forEach { plugin ->
+                    try {
+                        val file = ApprovedPluginCatalog.installedFile(context, plugin.internalName)
+                            ?: ApprovedPluginCatalog.installFromUrl(context, plugin.internalName, plugin.downloadUrl)
+                        loaded += CloudStreamPluginLoader.providersFor(context, file)
+                    } catch (failure: Throwable) {
+                        failures += "${plugin.displayName}: ${failure.message ?: failure.javaClass.simpleName}"
+                    }
+                }
+            }
+            providers = loaded.distinctBy { it.name }
+            loadCatalogue()
+            if (failures.isNotEmpty()) status += "\n" + failures.joinToString("\n")
+        } catch (failure: Throwable) {
+            status = "Could not load approved $tab providers: ${failure.message ?: failure.javaClass.simpleName}"
+            loading = false
+        }
+    }
+
+    browsing?.let { selected ->
+        ProviderBrowser(selected.first) { browsing = null }
+        return
+    }
+    target?.let { selected ->
+        StreamChooser(selected.first, selected.second) { target = null }
         return
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (apis.isNotEmpty()) {
-            androidx.compose.foundation.layout.Row(
-                Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        if (tab == "Movies" || tab == "Series") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("$tab • All approved providers", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = query, onValueChange = { query = it }, label = { Text("Search all providers") },
+                        singleLine = true, modifier = Modifier.weight(1f)
+                    )
+                    Button(enabled = !loading && query.isNotBlank(), onClick = { loadCatalogue(query.trim()) }) { Text("Search") }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    catalogueLanguages.forEach { option ->
+                        if (language == option) Button(onClick = { language = option }) { Text(option) }
+                        else OutlinedButton(onClick = { language = option }) { Text(option) }
+                    }
+                }
+            }
+        } else {
+            Text("$tab • Combined providers", color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
+        if (status.isNotBlank()) Text(status, color = Color(0xFFFFB000), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        val visible = titles.filter { language == "All" || titleLanguage(it) == language }
+        if (providers.isNotEmpty()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(132.dp),
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                apis.forEach { api -> Button(onClick = { browsing = api }) { Text("Browse ${api.name}") } }
+                items(visible, key = { "${it.api.name}|${it.item.url}" }) { entry ->
+                    Column(Modifier.clickable {
+                        scope.launch {
+                            loading = true
+                            try {
+                                val loaded = withContext(Dispatchers.IO) { entry.api.load(entry.item.url) }
+                                when (loaded) {
+                                    is MovieLoadResponse -> target = entry.api to PlayTarget(loaded.name, loaded.dataUrl)
+                                    is LiveStreamLoadResponse -> target = entry.api to PlayTarget(loaded.name, loaded.dataUrl)
+                                    else -> detail = loaded
+                                }
+                            } catch (failure: Throwable) {
+                                status = "${entry.api.name}: ${failure.message ?: "Unable to load title"}"
+                            } finally { loading = false }
+                        }
+                    }) {
+                        Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+                            AsyncImage(model = entry.item.posterUrl, contentDescription = entry.item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                        Text(entry.item.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                        Text(entry.api.name, color = Aqua, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                        val detected = titleLanguage(entry)
+                        if (detected != "Other") Text(detected, color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        } else {
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Text(if (loading) "Loading approved providers…" else "No provider titles available.", color = Muted)
             }
         }
-        if (status.isNotBlank()) Text(status, color = Color(0xFFFFB000), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 20.dp))
-        androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        detail?.let { loaded ->
+            Column(Modifier.fillMaxWidth().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { detail = null }) { Text("Close", color = Aqua) }
+                Text(loaded.name, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                loaded.plot?.let { Text(it, color = Muted, maxLines = 4) }
+                when (loaded) {
+                    is MovieLoadResponse -> Button(onClick = { target = (providers.firstOrNull { it.name == loaded.apiName } ?: providers.first()) to PlayTarget(loaded.name, loaded.dataUrl) }) { Text("Play") }
+                    is LiveStreamLoadResponse -> Button(onClick = { target = (providers.firstOrNull { it.name == loaded.apiName } ?: providers.first()) to PlayTarget(loaded.name, loaded.dataUrl) }) { Text("Play") }
+                    is TvSeriesLoadResponse -> EpisodeList(loaded.episodes) { episode ->
+                        val api = providers.firstOrNull { it.name == loaded.apiName } ?: providers.first()
+                        target = api to PlayTarget("${loaded.name} • ${episode.name ?: "Episode"}", episode.data)
+                    }
+                    is AnimeLoadResponse -> EpisodeList(loaded.episodes.values.flatten()) { episode ->
+                        val api = providers.firstOrNull { it.name == loaded.apiName } ?: providers.first()
+                        target = api to PlayTarget("${loaded.name} • ${episode.name ?: "Episode"}", episode.data)
+                    }
+                    else -> Text("This content type is not supported yet.", color = Muted)
+                }
+            }
+        }
+        if (tab == "Sports" || tab == "Live TV") {
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false).fillMaxWidth()) { content() }
+        } else if (tab == "Movies" || tab == "Series") {
+            // Keep existing playlist-backed catalogue below the combined plugin catalogue.
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false).fillMaxWidth()) { content() }
+        }
     }
 }
 
