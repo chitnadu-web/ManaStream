@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -27,6 +29,7 @@ import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.net.HttpURLConnection
 import java.net.URL
 import android.util.Xml
@@ -282,7 +285,8 @@ fun ChannelBrowserScreen() {
             title = selected!!.name,
             modifier = Modifier.fillMaxSize(),
             fullScreen = true,
-            onToggleFullScreen = { setFullScreen(false) }
+            onToggleFullScreen = { selected = null; setFullScreen(false) },
+            onPlaybackError = { selected = null; setFullScreen(false) }
         )
         return
     }
@@ -393,7 +397,8 @@ fun ChannelPlayer(
     title: String = "",
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false,
-    onToggleFullScreen: (() -> Unit)? = null
+    onToggleFullScreen: (() -> Unit)? = null,
+    onPlaybackError: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var playbackError by remember(streamUrl) { mutableStateOf<String?>(null) }
@@ -410,22 +415,46 @@ fun ChannelPlayer(
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    Box(modifier) {
-        VinodhamPlayer(
-            player = player,
-            title = title,
-            subtitle = if (fullScreen) null else "Live TV",
-            onBack = { onToggleFullScreen?.invoke() },
-            embedded = !fullScreen,
-            onToggleFullScreen = onToggleFullScreen,
-            modifier = Modifier.fillMaxSize()
-        )
-        playbackError?.let {
-            Text(
-                "Playback failed: $it. This stream may be offline or unsupported.",
-                color = Color(0xFFFF9B75), style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp)
-            )
+    LaunchedEffect(playbackError) {
+        if (playbackError != null) {
+            delay(1800)
+            onPlaybackError?.invoke()
         }
+    }
+
+    @Composable
+    fun PlayerSurface(containerModifier: Modifier) {
+        Box(containerModifier.background(Color.Black)) {
+            VinodhamPlayer(
+                player = player,
+                title = title,
+                subtitle = if (fullScreen) null else "Live TV",
+                onBack = { onToggleFullScreen?.invoke() },
+                embedded = !fullScreen,
+                onToggleFullScreen = onToggleFullScreen,
+                modifier = Modifier.fillMaxSize()
+            )
+            playbackError?.let {
+                Column(
+                    Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Stream unavailable", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("This stream could not be played. Returning to your catalogue…", color = Color.LightGray, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+
+    if (fullScreen) {
+        Dialog(
+            onDismissRequest = { onToggleFullScreen?.invoke() },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            PlayerSurface(Modifier.fillMaxSize())
+        }
+    } else {
+        PlayerSurface(modifier)
     }
 }
