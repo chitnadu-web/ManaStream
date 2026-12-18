@@ -23,10 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -409,20 +407,18 @@ fun ChannelPlayer(
     title: String = "",
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false,
-    onToggleFullScreen: (() -> Unit)? = null
+    onToggleFullScreen: (() -> Unit)? = null,
+    profile: PlaybackProfile = PlaybackProfile.LIVE
 ) {
     val context = LocalContext.current
     var playbackError by remember(streamUrl) { mutableStateOf<String?>(null) }
-    val player = remember(streamUrl) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(streamUrl))
-            playWhenReady = true
+    val player = remember(streamUrl, profile) {
+        buildVinodhamPlayer(context, streamUrl, profile).apply {
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     playbackError = error.errorCodeName
                 }
             })
-            prepare()
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
