@@ -16,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusable
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +38,9 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 private val Overlay = Color(0xB3000000)
-private val Accent = Color(0xFF8C6BFF)
+private val Accent = Color(0xFFE5B96B)
+private val PlayerPanel = Color(0xE6101714)
+private val PlayerMuted = Color(0xFFB8C0B8)
 
 private fun formatTime(ms: Long): String {
     val total = (ms.coerceAtLeast(0) / 1000)
@@ -191,14 +195,19 @@ fun VinodhamPlayer(
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (embedded) 28.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (duration > 0) SkipButton("⟲ 10") { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touch++ }
                 Surface(
-                    color = Color(0x99000000), shape = CircleShape,
-                    modifier = Modifier.size(64.dp).clickable { if (player.isPlaying) player.pause() else player.play(); touch++ }
-                ) { Box(contentAlignment = Alignment.Center) { Text(if (isPlaying) "❚❚" else "▶", color = Color.White, fontSize = 24.sp) } }
+                    color = Accent, shape = CircleShape,
+                    modifier = Modifier.size(72.dp).clickable { if (player.isPlaying) player.pause() else player.play(); touch++ }
+                ) { Box(contentAlignment = Alignment.Center) { Text(if (isPlaying) "Ⅱ" else "▶", color = Color(0xFF101714), fontSize = 27.sp, fontWeight = FontWeight.Bold) } }
                 if (duration > 0) SkipButton("10 ⟳") { player.seekTo(player.currentPosition + 10_000); touch++ }
             }
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(horizontal = 28.dp, vertical = 20.dp)
+                    .background(PlayerPanel, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 22.dp, vertical = 14.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatTime(position), color = Color.White, fontSize = 13.sp)
+                    Text(formatTime(position), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     if (duration > 0) Slider(
                         value = scrubbing ?: if (duration > 0) position.toFloat() / duration else 0f,
                         onValueChange = { scrubbing = it; touch++ },
@@ -207,12 +216,18 @@ fun VinodhamPlayer(
                             scrubbing = null
                         },
                         enabled = duration > 0,
-                        colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Accent,
+                            activeTrackColor = Accent,
+                            inactiveTrackColor = Color(0xFF59645D),
+                            activeTickColor = Accent,
+                            inactiveTickColor = Color(0xFF59645D)
+                        ),
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
                     ) else Spacer(Modifier.weight(1f))
-                    Text(if (duration > 0) formatTime(duration) else "● LIVE", color = if (duration > 0) Color.White else Color(0xFFFF5252), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(if (duration > 0) formatTime(duration) else "● LIVE", color = if (duration > 0) PlayerMuted else Color(0xFFE36D62), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                     if (!embedded) BarAction("🔓", "Lock") { locked = true; controlsVisible = true; touch++ }
                     BarAction("▭", "Resize · ${resizeModes[resizeIndex].first}") { resizeIndex = (resizeIndex + 1) % resizeModes.size; touch++ }
                     if (sourceLabels.size > 1 && onPickSource != null) BarAction("☰", "Source") { showSources = true }
@@ -279,9 +294,18 @@ private fun SkipButton(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun BarAction(icon: String, label: String, onClick: () -> Unit) {
-    Row(Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(icon, color = Color.White, fontSize = 18.sp)
-        Spacer(Modifier.width(8.dp))
-        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .background(if (focused) Accent else Color(0x332F3B34), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, color = if (focused) Color(0xFF101714) else Accent, fontSize = 19.sp)
+        Spacer(Modifier.width(9.dp))
+        Text(label, color = if (focused) Color(0xFF101714) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
