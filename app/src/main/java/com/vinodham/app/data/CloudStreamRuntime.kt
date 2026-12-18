@@ -22,6 +22,7 @@ internal object CloudStreamRuntime {
                 "CloudStream providers cannot be initialized without an approval gate."
             }
             setContext(WeakReference<Any>(context.applicationContext))
+            com.lagradost.cloudstream3.CloudStreamApp.context = context.applicationContext
             APIHolder.initAll()
         }
         initialized = true

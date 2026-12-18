@@ -213,7 +213,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                         ?: ApprovedPluginCatalog.installFromUrl(context, plugin.internalName, plugin.downloadUrl)
                     loadedApis += CloudStreamPluginLoader.providersFor(context, file)
                 } catch (e: Throwable) {
-                    problems += "${plugin.displayName}: ${e.message}"
+                    problems += "${plugin.displayName}: ${e.javaClass.simpleName} ${e.message ?: ""}".trim()
                 }
             }
         }
