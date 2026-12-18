@@ -384,10 +384,14 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
     }
 
     chosen?.let { link ->
-        Column(Modifier.fillMaxSize().background(Night).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { chosen = null }) { Text("Back to streams", color = Aqua) }
-            LinkPlayer(link, Modifier.fillMaxWidth().weight(1f))
-        }
+        LinkPlayer(
+            link = link,
+            title = play.title,
+            onBack = { chosen = null },
+            sourceLabels = ordered.map { (it.name.ifBlank { it.source }) + if (it.quality > 0) " · ${it.quality}p" else "" },
+            currentSource = ordered.indexOf(link).coerceAtLeast(0),
+            onPickSource = { chosen = ordered[it] }
+        )
         return
     }
 
@@ -411,7 +415,14 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
 }
 
 @Composable
-private fun LinkPlayer(link: ExtractorLink, modifier: Modifier = Modifier) {
+private fun LinkPlayer(
+    link: ExtractorLink,
+    title: String,
+    onBack: () -> Unit,
+    sourceLabels: List<String>,
+    currentSource: Int,
+    onPickSource: (Int) -> Unit
+) {
     val context = LocalContext.current
     val player = remember(link.url) {
         val headers = HashMap(link.headers)
@@ -435,16 +446,13 @@ private fun LinkPlayer(link: ExtractorLink, modifier: Modifier = Modifier) {
             }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            PlayerView(ctx).apply {
-                this.player = player
-                useController = true
-                keepScreenOn = AppPrefs.keepScreenOn(ctx)
-                subtitleView?.setFractionalTextSize(AppPrefs.subtitleScale(ctx))
-            }
-        },
-        update = { it.player = player }
+    VinodhamPlayer(
+        player = player,
+        title = title,
+        subtitle = link.name.ifBlank { link.source },
+        onBack = onBack,
+        sourceLabels = sourceLabels,
+        currentSource = currentSource,
+        onPickSource = onPickSource
     )
 }

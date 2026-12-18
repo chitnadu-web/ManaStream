@@ -124,6 +124,11 @@ private suspend fun fetchPlaylist(source: PlaylistSource): List<TvChannel> = wit
         val code = connection.responseCode
         if (code !in 200..299) throw IllegalStateException("HTTP $code")
         val lines = connection.inputStream.bufferedReader().use { it.readLines() }
+        parseM3uLines(lines, source)
+    } finally { connection?.disconnect() }
+}
+
+private fun parseM3uLines(lines: List<String>, source: PlaylistSource): List<TvChannel> {
         if (lines.none { it.trim().startsWith("#EXTM3U", true) }) throw IllegalStateException("Not a valid M3U playlist")
         val channels = mutableListOf<TvChannel>()
         var pendingName: String? = null; var pendingLogo = ""; var pendingGroup = source.name; var pendingId = ""
@@ -142,9 +147,11 @@ private suspend fun fetchPlaylist(source: PlaylistSource): List<TvChannel> = wit
                 pendingName = null; pendingLogo = ""; pendingGroup = source.name; pendingId = ""
             }
         }
-        channels
-    } finally { connection?.disconnect() }
+        return channels
 }
+
+private fun importedPlaylistDir(context: android.content.Context) =
+    java.io.File(context.filesDir, "playlists").apply { mkdirs() }
 
 private suspend fun loadAllChannels(context: android.content.Context): Pair<List<TvChannel>, List<String>> = withContext(Dispatchers.IO) {
     val sources = mutableListOf<PlaylistSource>()
@@ -184,8 +191,15 @@ private suspend fun loadAllChannels(context: android.content.Context): Pair<List
     } catch (e: Exception) { errors += "Backend playlist catalogue: " + (e.message ?: "unavailable") }
     finally { connection?.disconnect() }
 
-    if (sources.isEmpty()) return@withContext emptyList<TvChannel>() to (errors + "Add an M3U playlist in Source Manager or enable one in the admin dashboard.")
+    val imported = mutableListOf<TvChannel>()
+    importedPlaylistDir(context).listFiles { f -> f.extension.equals("m3u", true) || f.extension.equals("m3u8", true) }?.forEach { file ->
+        try { imported += parseM3uLines(file.readLines(), PlaylistSource(file.nameWithoutExtension, file.toURI().toString())) }
+        catch (e: Exception) { errors += file.name + ": " + (e.message ?: "could not read") }
+    }
+
+    if (sources.isEmpty() && imported.isEmpty()) return@withContext emptyList<TvChannel>() to (errors + "Import an M3U file or paste a playlist link to add channels.")
     val all = mutableListOf<TvChannel>()
+    all += imported
     for (source in sources.distinctBy { it.url }) {
         try { all += fetchPlaylist(source) }
         catch (e: Exception) { errors += source.name + ": " + (e.message ?: "could not load") }
@@ -240,6 +254,24 @@ fun ChannelBrowserScreen() {
     }
 
     LaunchedEffect(Unit) { refresh() }
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: throw IllegalStateException("Could not open the file")
+                    parseM3uLines(text.lines(), PlaylistSource("import", "file")).ifEmpty { throw IllegalStateException("No channels found in that file") }
+                    val name = (uri.lastPathSegment ?: "playlist").substringAfterLast('/').substringBeforeLast('.').replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "playlist" }
+                    java.io.File(importedPlaylistDir(context), "$name.m3u").writeText(text)
+                }
+                refresh()
+            } catch (e: Exception) {
+                error = "Import failed: " + (e.message ?: "invalid file")
+            }
+        }
+    }
     val filtered = channels.filter {
         it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true)
     }
@@ -268,6 +300,7 @@ fun ChannelBrowserScreen() {
                     Text("${channels.size} channels from your saved playlists", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("Import M3U", color = Aqua) }
                     OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
                         Text(if (loading) "Loading…" else "↻ Refresh", color = Aqua)
                     }
