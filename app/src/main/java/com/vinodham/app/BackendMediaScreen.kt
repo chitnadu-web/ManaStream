@@ -36,9 +36,9 @@ private data class BackendPlaylist(val name: String, val url: String)
 private fun classifyPlaylistEntry(group: String, title: String, metadata: String): String {
     val haystack = "$group $title $metadata".lowercase()
     return when {
-        Regex("""\\b(sports?|cricket|football|soccer|tennis|live events?)\\b""").containsMatchIn(haystack) -> "SPORTS"
-        Regex("""\\b(series|web series|tv show|season|episode|s\\d{1,2}e\\d{1,2})\\b""").containsMatchIn(haystack) -> "SERIES"
-        Regex("""\\b(movies?|films?|vod|cinema)\\b""").containsMatchIn(haystack) -> "MOVIE"
+        Regex("""\b(sports?|cricket|football|soccer|tennis|live events?)\b""").containsMatchIn(haystack) -> "SPORTS"
+        Regex("""\b(series|web series|tv show|season|episode|s\d{1,2}e\d{1,2})\b""").containsMatchIn(haystack) -> "SERIES"
+        Regex("""\b(movies?|films?|vod|cinema)\b""").containsMatchIn(haystack) -> "MOVIE"
         else -> "LIVE_TV"
     }
 }
@@ -145,8 +145,13 @@ fun BackendMediaScreen(kind: String) {
         loading = true
         error = null
         try {
-            items = loadBackendMedia(context).filter { it.kind == kind }
-            if (items.isEmpty()) error = "No matching videos were found. Entries must identify their content type in group-title or EXTINF metadata."
+            val allMedia = loadBackendMedia(context)
+            items = allMedia.filter { it.kind == kind }
+            error = when {
+                allMedia.isEmpty() -> "No M3U sources configured. Add sources in the admin panel to populate this catalogue."
+                items.isEmpty() -> "No $kind content found. Check that your M3U sources contain entries tagged with appropriate group-title or EXTINF metadata. ${if (kind == "MOVIE") "Look for 'VOD', 'Cinema', 'Film', or 'Movie' in entry titles or groups." else if (kind == "SERIES") "Look for 'Series', 'TV Show', 'Season', or 'Episode' in entry titles." else ""}"
+                else -> null
+            }
         } catch (e: Exception) {
             error = e.message ?: "Unable to load backend content"
         } finally { loading = false }
