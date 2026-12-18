@@ -168,8 +168,14 @@ fun BackendMediaScreen(kind: String) {
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search") })
         if (selected != null) {
-            ChannelPlayer(selected!!.streamUrl, selected!!.title, Modifier.fillMaxWidth().height(230.dp))
-            TextButton(onClick = { selected = null }) { Text("Back to catalogue", color = Aqua) }
+            ChannelPlayer(
+                streamUrl = selected!!.streamUrl,
+                title = selected!!.title,
+                modifier = Modifier.fillMaxSize(),
+                fullScreen = true,
+                onToggleFullScreen = { selected = null },
+                onPlaybackError = { selected = null }
+            )
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
         error?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
