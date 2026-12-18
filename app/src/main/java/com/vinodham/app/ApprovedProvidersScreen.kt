@@ -398,11 +398,11 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                 }
             }
         }
-        if (tab == "Sports" || tab == "Live TV") {
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false).fillMaxWidth()) { content() }
-        } else if (tab == "Movies" || tab == "Series") {
-            // Keep existing playlist-backed catalogue below the combined plugin catalogue.
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false).fillMaxWidth()) { content() }
+        // Render the existing screen only as a fallback when the approved-provider
+        // catalogue has no results. Appending it after the provider grid created
+        // two vertically stacked catalogues on every content tab.
+        if (!loading && titles.isEmpty()) {
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         }
     }
 }
