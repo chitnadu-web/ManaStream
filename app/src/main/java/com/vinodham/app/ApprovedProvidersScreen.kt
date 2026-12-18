@@ -201,6 +201,21 @@ private const val INSTALLING = "installing"
 
 private data class ProviderTitle(val api: MainAPI, val item: SearchResponse)
 
+/**
+ * API names are not globally unique: two installed repositories can both register
+ * a provider called "Movies". Keep the package identity in every catalogue key.
+ */
+private fun providerIdentity(api: MainAPI): String = listOf(
+    api.sourcePlugin.orEmpty(),
+    api.javaClass.name,
+    api.name,
+    api.mainUrl,
+    api.lang
+).joinToString("|") { it.trim().lowercase() }
+
+private fun titleIdentity(title: ProviderTitle): String =
+    "${providerIdentity(title.api)}|${title.item.url.trim().lowercase()}"
+
 private val catalogueLanguages = listOf("All", "Telugu", "Hindi", "Tamil", "Malayalam", "English")
 
 private fun titleLanguage(title: ProviderTitle): String {
@@ -269,7 +284,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                     problems += "${api.name}: ${failure.javaClass.simpleName}: ${failure.message ?: "request failed"}"
                 }
             }
-            titles = found.distinctBy { "${it.api.name.lowercase()}|${it.item.url}" }
+            titles = found.distinctBy(::titleIdentity)
             status = buildString {
                 append("${titles.size} titles from ${providers.size} providers")
                 if (problems.isNotEmpty()) append("\n").append(problems.distinct().joinToString("\n"))
@@ -299,7 +314,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                     }
                 }
             }
-            providers = loaded.distinctBy { it.name }
+            providers = loaded.distinctBy(::providerIdentity)
             loadCatalogue()
             if (failures.isNotEmpty()) status += "\n" + failures.joinToString("\n")
         } catch (failure: Throwable) {
@@ -349,7 +364,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(visible, key = { "${it.api.name}|${it.item.url}" }) { entry ->
+                items(visible, key = { titleIdentity(it) }) { entry ->
                     Column(Modifier.clickable {
                         scope.launch {
                             loading = true
