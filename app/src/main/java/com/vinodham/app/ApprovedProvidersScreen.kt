@@ -10,7 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -63,6 +69,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private class PlayTarget(val title: String, val data: String)
+
+// Tiny files (e.g. "[100.23 MB]") are previews, not the full movie.
+private fun isSampleLink(link: ExtractorLink): Boolean {
+    val match = Regex("""\[(\d+(?:\.\d+)?)\s*MB\]""", RegexOption.IGNORE_CASE).find(link.name) ?: return false
+    return (match.groupValues[1].toDoubleOrNull() ?: Double.MAX_VALUE) < 500
+}
 
 @Composable
 fun ApprovedProvidersScreen() {
@@ -314,13 +326,29 @@ internal fun ProviderBrowser(api: MainAPI, moviesOnly: Boolean = false, onBack: 
                 OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.weight(1f))
                 Button(enabled = query.isNotBlank() && !busy, onClick = { run { results = keep(api.search(query).orEmpty()) } }) { Text("Go") }
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(130.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 items(results) { item ->
-                    Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable { run { detail = api.load(item.url) } }) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text(item.name, color = Color.White, fontWeight = FontWeight.Bold)
-                            Text(item.type?.name.orEmpty(), color = Muted, style = MaterialTheme.typography.labelSmall)
+                    Column(Modifier.clickable {
+                        run {
+                            val loaded = api.load(item.url)
+                            if (loaded is MovieLoadResponse) target = PlayTarget(loaded.name, loaded.dataUrl)
+                            else if (loaded is LiveStreamLoadResponse) target = PlayTarget(loaded.name, loaded.dataUrl)
+                            else detail = loaded
                         }
+                    }) {
+                        Surface(color = SurfaceDark, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+                            AsyncImage(
+                                model = item.posterUrl,
+                                contentDescription = item.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Text(item.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
             }
@@ -362,8 +390,8 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
     var searching by remember(play) { mutableStateOf(true) }
     var error by remember(play) { mutableStateOf<String?>(null) }
     val preferred = remember { AppPrefs.preferredQuality(context) }
-    val ordered = if (preferred == 0) links.toList() else links.toList().sortedBy {
-        if (it.quality == preferred) 0 else if (it.quality in 1 until preferred) 1 else 2
+    val ordered = links.toList().sortedBy {
+        (if (isSampleLink(it)) 10 else 0) + if (preferred == 0) 0 else if (it.quality == preferred) 0 else if (it.quality in 1 until preferred) 1 else 2
     }
 
     LaunchedEffect(play) {
@@ -372,6 +400,7 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
                 api.loadLinks(play.data, false, { }, { link ->
                     if (link.type == ExtractorLinkType.VIDEO || link.type == ExtractorLinkType.M3U8 || link.type == ExtractorLinkType.DASH) {
                         links.add(link)
+                        if (chosen == null && !isSampleLink(link)) chosen = link
                     }
                 })
             }
@@ -380,7 +409,7 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
         } finally {
             searching = false
         }
-        if (chosen == null && AppPrefs.autoPickStream(context)) chosen = ordered.firstOrNull()
+        if (chosen == null) chosen = links.toList().sortedBy { if (isSampleLink(it)) 1 else 0 }.firstOrNull()
     }
 
     chosen?.let { link ->
@@ -398,7 +427,10 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Night).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onClick = onBack) { Text("Back", color = Aqua) }
         Text(play.title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        if (searching) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
+        if (searching) {
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Aqua)
+            Text("Finding the best stream…", color = Muted)
+        }
         error?.let { Text(it, color = Color(0xFFFF9B75), style = MaterialTheme.typography.bodySmall) }
         if (!searching && links.isEmpty() && error == null) Text("No playable streams were found.", color = Muted)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
