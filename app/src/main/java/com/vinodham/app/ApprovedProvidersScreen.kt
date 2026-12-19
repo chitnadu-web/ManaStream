@@ -668,7 +668,7 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
         LinkPlayer(
             link = link,
             title = play.title,
-            onBack = { chosen = null },
+            onBack = onBack,
             sourceLabels = ordered.map { (it.name.ifBlank { it.source }) + if (it.quality > 0) " · ${it.quality}p" else "" },
             currentSource = ordered.indexOf(link).coerceAtLeast(0),
             onPickSource = { chosen = ordered[it] }
