@@ -105,7 +105,7 @@ fun VinodhamPlayer(
     val context = LocalContext.current
     var controlsVisible by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
-    var resizeIndex by remember { mutableIntStateOf(0) }
+    var resizeIndex by remember { mutableIntStateOf(2) }
     var isPlaying by remember { mutableStateOf(player.isPlaying) }
     var buffering by remember { mutableStateOf(player.playbackState == Player.STATE_BUFFERING) }
     var position by remember { mutableLongStateOf(0L) }

@@ -308,8 +308,8 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
             }
             titles = found.distinctBy(::titleIdentity)
             status = buildString {
-                append("${titles.size + m3uItems.size} titles from ${providers.size} CloudStream providers and ${m3uItems.size} M3U entries")
-                if (problems.isNotEmpty()) append("\n").append(problems.distinct().joinToString("\n"))
+                append("${titles.size + m3uItems.size} titles")
+                if (problems.isNotEmpty()) { problems.distinct().forEach { android.util.Log.w("Catalogue", it) }; append("\nSome sources are unavailable right now.") }
                 if (titles.isEmpty() && problems.isEmpty()) append("\nNo titles were returned by the selected providers.")
             }
             loading = false
@@ -408,7 +408,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
             )
         }
         val visible = entries.filter {
-            (language == "All" || it.language == language) && (query.isBlank() || it.title.contains(query, true))
+            (language == "All" || it.language == language) && (query.isBlank() || it.title.contains(query, true) || it.language?.contains(query, true) == true)
         }
 
         fun openSource(entry: CatalogEntry, link: SourceLink) {
