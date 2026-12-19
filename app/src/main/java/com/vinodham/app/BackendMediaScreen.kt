@@ -174,7 +174,7 @@ fun BackendMediaScreen(kind: String) {
             Column {
                 Text("VINODHAM  /  ${kind.replace("_", " ")}", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 Text(if (selected == null) "Stories worth\nsettling into." else selected!!.title, color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, lineHeight = 38.sp)
-                Text("${items.size} titles  ·  Discover something new", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Discover something new", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
                 Text(if (loading) "Loading…" else "Refresh", color = Aqua)

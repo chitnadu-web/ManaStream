@@ -272,7 +272,7 @@ fun ChannelBrowserScreen(initialCategory: String = "All", lockCategory: Boolean 
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("VINODHAM  /  ON AIR", color = Aqua, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                     Text("The live\nchannel guide.", color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, lineHeight = 38.sp)
-                    Text("${channels.size} channels from Supabase playlists", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("Live channels, always on", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
@@ -348,7 +348,7 @@ private fun ChannelList(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("CHANNEL GUIDE", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-            Text("${channels.size} results", color = Muted, style = MaterialTheme.typography.labelSmall)
+            
         }
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             items(channels, key = { it.streamUrl }) { channel ->
