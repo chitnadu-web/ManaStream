@@ -42,6 +42,8 @@ internal fun buildVinodhamPlayer(
         .setMediaSourceFactory(DefaultMediaSourceFactory(httpDataSourceFactory))
         .build()
         .apply {
+            // Start at 720p; the Quality menu lifts the cap when a higher track is chosen.
+            trackSelectionParameters = trackSelectionParameters.buildUpon().setMaxVideoSize(1280, 720).build()
             setMediaItem(androidx.media3.common.MediaItem.fromUri(streamUrl))
             playWhenReady = true
             prepare()

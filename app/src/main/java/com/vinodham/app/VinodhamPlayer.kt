@@ -81,7 +81,8 @@ private fun choicesFor(player: Player, tracks: Tracks, type: Int): List<TrackCho
         }
     } else {
         result += TrackChoice("Auto", !overridden) {
-            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(type).build()
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(type)
+                .apply { if (type == C.TRACK_TYPE_VIDEO) clearVideoSizeConstraints() }.build()
         }
     }
     tracks.groups.filter { it.type == type }.forEach { group ->
@@ -91,6 +92,7 @@ private fun choicesFor(player: Player, tracks: Tracks, type: Int): List<TrackCho
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(type, false)
                     .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+                    .apply { if (type == C.TRACK_TYPE_VIDEO) clearVideoSizeConstraints() }
                     .build()
             }
         }
@@ -114,6 +116,7 @@ fun VinodhamPlayer(
     onPrevChannel: (() -> Unit)? = null,
     onNextChannel: (() -> Unit)? = null,
     resumeKey: String? = null,
+    live: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -124,7 +127,7 @@ fun VinodhamPlayer(
     var buffering by remember { mutableStateOf(player.playbackState == Player.STATE_BUFFERING) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    var isLive by remember { mutableStateOf(player.isCurrentMediaItemLive) }
+    var isLive by remember { mutableStateOf(live || player.isCurrentMediaItemLive) }
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     var tracks by remember { mutableStateOf(player.currentTracks) }
     var showTracks by remember { mutableStateOf(false) }
@@ -148,7 +151,7 @@ fun VinodhamPlayer(
                 }
             }
             override fun onTracksChanged(newTracks: Tracks) { tracks = newTracks }
-            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { isLive = player.isCurrentMediaItemLive }
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { isLive = live || player.isCurrentMediaItemLive }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener) }
@@ -195,7 +198,7 @@ fun VinodhamPlayer(
         while (true) {
             position = player.currentPosition
             duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
-            isLive = player.isCurrentMediaItemLive
+            isLive = live || player.isCurrentMediaItemLive
             delay(500)
         }
     }
@@ -327,7 +330,11 @@ fun VinodhamPlayer(
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                     if (!embedded) BarAction("🔓", "Lock") { locked = true; controlsVisible = true; touch++ }
-                    if (isLive && player.isCurrentMediaItemSeekable) BarAction("●", "Go live") { player.seekToDefaultPosition(); touch++ }
+                    if (isLive) BarAction("●", "Go live") {
+                        player.seekToDefaultPosition()
+                        if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED || player.playerError != null) player.prepare()
+                        player.play(); touch++
+                    }
                     if (isLive && onPrevChannel != null) BarAction("▼", "Channel") { onPrevChannel() }
                     if (isLive && onNextChannel != null) BarAction("▲", "Channel") { onNextChannel() }
                     if (onNext != null) BarAction("⏭", "Next episode") { onNext() }

@@ -432,6 +432,7 @@ internal fun ChannelPlayer(
             onBack = { onToggleFullScreen?.invoke() },
             embedded = !fullScreen,
             onToggleFullScreen = onToggleFullScreen,
+            live = profile == PlaybackProfile.LIVE,
             onPrevChannel = if (fullScreen) onPrevChannel else null,
             onNextChannel = if (fullScreen) onNextChannel else null,
             modifier = Modifier.fillMaxSize()
