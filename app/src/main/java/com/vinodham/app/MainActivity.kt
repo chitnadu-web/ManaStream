@@ -95,6 +95,7 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun VinodhamApp() {
     var selected by remember { mutableStateOf("Home") }
+    var playing by remember { mutableStateOf<BackendMedia?>(null) }
     val isTelevision = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -104,9 +105,19 @@ fun VinodhamApp() {
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
             if (isTelevision) {
-                Column(Modifier.fillMaxSize()) {
-                    TvTopNavigation(selected = selected, profileName = AppPrefs.profileName(LocalContext.current).orEmpty(), onSelect = { selected = it }, onSearch = { selected = "Movies" })
-                    MainPanel(selected, Modifier.weight(1f).fillMaxWidth(), true) { selected = it }
+                val media = playing
+                if (media != null) {
+                    ChannelPlayer(
+                        streamUrl = media.streamUrl,
+                        title = media.title,
+                        modifier = Modifier.fillMaxSize(),
+                        fullScreen = true,
+                        onToggleFullScreen = { playing = null },
+                        profile = if (media.kind == "LIVE_TV" || media.kind == "SPORTS") PlaybackProfile.LIVE else PlaybackProfile.VOD
+                    )
+                } else Column(Modifier.fillMaxSize()) {
+                    TvPillNavigation(selected = selected, profileName = AppPrefs.profileName(LocalContext.current).orEmpty(), onSelect = { selected = it }, onSearch = { selected = "Movies" })
+                    MainPanel(selected, Modifier.weight(1f).fillMaxWidth(), true, onPlay = { playing = it }) { selected = it }
                 }
             } else if (maxWidth < 700.dp) {
                 Column(Modifier.fillMaxSize()) {
@@ -247,9 +258,9 @@ private fun BottomNavigation(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun MainPanel(selected: String, modifier: Modifier = Modifier, tvMode: Boolean = false, navigate: (String) -> Unit) {
+private fun MainPanel(selected: String, modifier: Modifier = Modifier, tvMode: Boolean = false, onPlay: (BackendMedia) -> Unit = {}, navigate: (String) -> Unit) {
     when (selected) {
-        "Home" -> HomeScreen(modifier, navigate, tvMode)
+        "Home" -> HomeScreen(modifier, navigate, tvMode, onPlay)
         "Live TV" -> InstalledProviderTabs("Live TV") { ChannelBrowserScreen() }
         "Movies" -> InstalledProviderTabs("Movies") { BackendMediaScreen("MOVIE") }
         "Series" -> InstalledProviderTabs("Series") { BackendMediaScreen("SERIES") }
@@ -263,13 +274,15 @@ private fun MainPanel(selected: String, modifier: Modifier = Modifier, tvMode: B
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit, tvMode: Boolean = false) {
+private fun HomeScreen(modifier: Modifier = Modifier, navigate: (String) -> Unit, tvMode: Boolean = false, onPlay: (BackendMedia) -> Unit = {}) {
     var backendItems by remember { mutableStateOf<List<BackendMedia>>(emptyList()) }
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         try { backendItems = loadBackendMedia(context) }
         catch (_: Exception) { backendItems = emptyList() }
     }
+
+    if (tvMode) { TvHome(backendItems, onPlay, navigate, modifier); return }
 
     val featured = backendItems.firstOrNull { it.kind == "MOVIE" && it.logo.isNotBlank() }
         ?: backendItems.firstOrNull { it.kind == "MOVIE" }
