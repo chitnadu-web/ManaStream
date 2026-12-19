@@ -1,8 +1,8 @@
-package com.akashavani.app.data
+package com.vinodham.app.data
 
-import com.akashavani.app.model.SourceRepository
+import com.vinodham.app.model.SourceRepository
 
-/** Akashavani-owned repository catalogue. Only add repositories after reviewing their code, terms and licences. */
+/** Vinodham-owned repository catalogue. Only add repositories after reviewing their code, terms and licences. */
 class RepositoryCatalog(initial: List<SourceRepository> = emptyList()) {
     private val entries = initial.toMutableList()
     fun all(): List<SourceRepository> = entries.toList()
