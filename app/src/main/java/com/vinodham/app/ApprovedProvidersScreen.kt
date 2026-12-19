@@ -226,17 +226,19 @@ private fun titleIdentity(title: ProviderTitle): String =
 private val catalogueLanguages = listOf("All", "Telugu", "Hindi", "Tamil", "Malayalam", "English")
 
 private fun titleLanguage(title: ProviderTitle): String {
-    val provider = title.api.name.lowercase()
-    val language = title.api.lang.lowercase()
-    val text = "${title.item.name} $provider $language".lowercase()
-    return when {
-        listOf("telugu", "te", "tollywood").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "Telugu"
-        listOf("hindi", "hi", "bollywood").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "Hindi"
-        listOf("tamil", "ta", "kollywood").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "Tamil"
-        listOf("malayalam", "ml", "mollywood").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "Malayalam"
-        listOf("english", "en").any { token -> Regex("(^|[^a-z])$token([^a-z]|$)").containsMatchIn(text) } -> "English"
-        else -> "Other"
+    fun has(text: String, vararg tokens: String) = tokens.any { Regex("(^|[^a-z])$it([^a-z]|$)").containsMatchIn(text) }
+    val name = title.item.name.lowercase()
+    fun detect(text: String): String? = when {
+        has(text, "telugu", "tollywood") || text.contains("తెలుగు") -> "Telugu"
+        has(text, "tamil", "kollywood") || text.contains("தமிழ்") -> "Tamil"
+        has(text, "malayalam", "mollywood") || text.contains("മലയാളം") -> "Malayalam"
+        has(text, "hindi", "bollywood") || text.contains("हिन्दी") || text.contains("हिंदी") -> "Hindi"
+        has(text, "english") -> "English"
+        else -> null
     }
+    // A provider's own language is only a hint when it is a specific regional language, not the generic hi/en default.
+    val providerHint = when (title.api.lang.lowercase()) { "te" -> "Telugu"; "ta" -> "Tamil"; "ml" -> "Malayalam"; else -> null }
+    return detect(name) ?: providerHint ?: "Other"
 }
 
 /** Admin-selected plugins for a category load together into one catalogue; each title retains its source API. */
@@ -308,9 +310,9 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
             }
             titles = found.distinctBy(::titleIdentity)
             status = buildString {
-                append("${titles.size + m3uItems.size} titles")
-                if (problems.isNotEmpty()) { problems.distinct().forEach { android.util.Log.w("Catalogue", it) }; append("\nSome sources are unavailable right now.") }
-                if (titles.isEmpty() && problems.isEmpty()) append("\nNo titles were returned by the selected providers.")
+                
+                if (problems.isNotEmpty()) { problems.distinct().forEach { android.util.Log.w("Catalogue", it) }; append("Some sources are unavailable right now.") }
+                
             }
             loading = false
         }

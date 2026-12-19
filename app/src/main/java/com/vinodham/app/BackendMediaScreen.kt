@@ -48,7 +48,7 @@ internal fun movieLanguage(media: BackendMedia): String {
         Regex("""\bhindi\b|हिन्दी|हिंदी""").containsMatchIn(metadata) -> "Hindi"
         Regex("""\btamil\b|தமிழ்""").containsMatchIn(metadata) -> "Tamil"
         Regex("""\bmalayalam\b|മലയാളം""").containsMatchIn(metadata) -> "Malayalam"
-        else -> "English"
+        else -> "Other"
     }
 }
 
