@@ -254,13 +254,21 @@ fun ChannelBrowserScreen(initialCategory: String = "All", lockCategory: Boolean 
             (it.name.contains(query, ignoreCase = true) || it.group.contains(query, ignoreCase = true))
     }
 
+    fun zap(step: Int) {
+        if (filtered.isEmpty()) return
+        val at = filtered.indexOfFirst { it.streamUrl == selected?.streamUrl }
+        selected = filtered[((if (at < 0) 0 else at) + step).mod(filtered.size)]
+    }
+
     if (fullScreen && selected != null) {
         ChannelPlayer(
             streamUrl = selected!!.streamUrl,
             title = selected!!.name,
             modifier = Modifier.fillMaxSize(),
             fullScreen = true,
-            onToggleFullScreen = { setFullScreen(false) }
+            onToggleFullScreen = { setFullScreen(false) },
+            onPrevChannel = { zap(-1) },
+            onNextChannel = { zap(1) }
         )
         return
     }
@@ -400,7 +408,9 @@ internal fun ChannelPlayer(
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false,
     onToggleFullScreen: (() -> Unit)? = null,
-    profile: PlaybackProfile = PlaybackProfile.LIVE
+    profile: PlaybackProfile = PlaybackProfile.LIVE,
+    onPrevChannel: (() -> Unit)? = null,
+    onNextChannel: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var playbackError by remember(streamUrl) { mutableStateOf<String?>(null) }
@@ -422,6 +432,8 @@ internal fun ChannelPlayer(
             onBack = { onToggleFullScreen?.invoke() },
             embedded = !fullScreen,
             onToggleFullScreen = onToggleFullScreen,
+            onPrevChannel = if (fullScreen) onPrevChannel else null,
+            onNextChannel = if (fullScreen) onNextChannel else null,
             modifier = Modifier.fillMaxSize()
         )
         playbackError?.let {

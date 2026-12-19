@@ -75,7 +75,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private class PlayTarget(val title: String, val data: String)
+private class PlayTarget(val title: String, val data: String, val next: PlayTarget? = null)
+
+private fun episodeTarget(series: String, episode: Episode, next: Episode?): PlayTarget =
+    PlayTarget("$series • ${episode.name ?: "Episode"}", episode.data, next?.let { episodeTarget(series, it, null) })
 
 // Tiny files (e.g. "[100.23 MB]") are previews, not the full movie.
 private fun isSampleLink(link: ExtractorLink): Boolean {
@@ -353,7 +356,7 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
         return
     }
     target?.let { selected ->
-        StreamChooser(selected.first, selected.second) { target = null }
+        StreamChooser(selected.first, selected.second, onNext = { target = selected.first to it }) { target = null }
         return
     }
 
@@ -492,11 +495,11 @@ internal fun InstalledProviderTabs(tab: String, content: @Composable () -> Unit)
                 when (loaded) {
                     is MovieLoadResponse -> Button(onClick = { detailApi?.let { target = it to PlayTarget(loaded.name, loaded.dataUrl) } }) { Text("Play") }
                     is LiveStreamLoadResponse -> Button(onClick = { detailApi?.let { target = it to PlayTarget(loaded.name, loaded.dataUrl) } }) { Text("Play") }
-                    is TvSeriesLoadResponse -> EpisodeList(loaded.episodes) { episode ->
-                        detailApi?.let { target = it to PlayTarget("${loaded.name} • ${episode.name ?: "Episode"}", episode.data) }
+                    is TvSeriesLoadResponse -> EpisodeList(loaded.episodes) { episode, nextEp ->
+                        detailApi?.let { target = it to episodeTarget(loaded.name, episode, nextEp) }
                     }
-                    is AnimeLoadResponse -> EpisodeList(loaded.episodes.values.flatten()) { episode ->
-                        detailApi?.let { target = it to PlayTarget("${loaded.name} • ${episode.name ?: "Episode"}", episode.data) }
+                    is AnimeLoadResponse -> EpisodeList(loaded.episodes.values.flatten()) { episode, nextEp ->
+                        detailApi?.let { target = it to episodeTarget(loaded.name, episode, nextEp) }
                     }
                     else -> Text("This content type is not supported yet.", color = Muted)
                 }
@@ -561,7 +564,7 @@ internal fun ProviderBrowser(api: MainAPI, moviesOnly: Boolean = false, onBack: 
     }
 
     target?.let { play ->
-        StreamChooser(api, play) { target = null }
+        StreamChooser(api, play, onNext = { target = it }) { target = null }
         return
     }
 
@@ -612,8 +615,8 @@ internal fun ProviderBrowser(api: MainAPI, moviesOnly: Boolean = false, onBack: 
             when (current) {
                 is MovieLoadResponse -> Button(onClick = { target = PlayTarget(current.name, current.dataUrl) }) { Text("Play") }
                 is LiveStreamLoadResponse -> Button(onClick = { target = PlayTarget(current.name, current.dataUrl) }) { Text("Play") }
-                is TvSeriesLoadResponse -> EpisodeList(current.episodes) { target = PlayTarget("${current.name} • ${it.name ?: "Episode"}", it.data) }
-                is AnimeLoadResponse -> EpisodeList(current.episodes.values.flatten()) { target = PlayTarget("${current.name} • ${it.name ?: "Episode"}", it.data) }
+                is TvSeriesLoadResponse -> EpisodeList(current.episodes) { ep, nextEp -> target = episodeTarget(current.name, ep, nextEp) }
+                is AnimeLoadResponse -> EpisodeList(current.episodes.values.flatten()) { ep, nextEp -> target = episodeTarget(current.name, ep, nextEp) }
                 else -> Text("This content type is not supported yet.", color = Muted)
             }
         }
@@ -621,15 +624,16 @@ internal fun ProviderBrowser(api: MainAPI, moviesOnly: Boolean = false, onBack: 
 }
 
 @Composable
-private fun EpisodeList(episodes: List<Episode>, onPick: (Episode) -> Unit) {
+private fun EpisodeList(episodes: List<Episode>, onPick: (Episode, Episode?) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(episodes) { episode ->
+        items(episodes.size) { index ->
+            val episode = episodes[index]
             val label = buildString {
                 episode.season?.let { append("S$it ") }
                 episode.episode?.let { append("E$it ") }
                 append(episode.name.orEmpty())
             }.ifBlank { "Episode" }
-            Surface(color = SurfaceDark, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().clickable { onPick(episode) }) {
+            Surface(color = SurfaceDark, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().clickable { onPick(episode, episodes.getOrNull(index + 1)) }) {
                 Text(label, color = Color.White, modifier = Modifier.padding(12.dp))
             }
         }
@@ -637,7 +641,7 @@ private fun EpisodeList(episodes: List<Episode>, onPick: (Episode) -> Unit) {
 }
 
 @Composable
-private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
+private fun StreamChooser(api: MainAPI, play: PlayTarget, onNext: ((PlayTarget) -> Unit)? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val links = remember(play) { mutableStateListOf<ExtractorLink>() }
     var chosen by remember(play) { mutableStateOf<ExtractorLink?>(null) }
@@ -671,6 +675,8 @@ private fun StreamChooser(api: MainAPI, play: PlayTarget, onBack: () -> Unit) {
             link = link,
             title = play.title,
             onBack = onBack,
+            resumeKey = WatchProgress.key(play.data),
+            onNext = play.next?.let { next -> { onNext?.invoke(next) } },
             sourceLabels = ordered.map { (it.name.ifBlank { it.source }) + if (it.quality > 0) " · ${it.quality}p" else "" },
             currentSource = ordered.indexOf(link).coerceAtLeast(0),
             onPickSource = { chosen = ordered[it] }
@@ -707,7 +713,9 @@ private fun LinkPlayer(
     onBack: () -> Unit,
     sourceLabels: List<String>,
     currentSource: Int,
-    onPickSource: (Int) -> Unit
+    onPickSource: (Int) -> Unit,
+    resumeKey: String? = null,
+    onNext: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val player = remember(link.url) {
@@ -739,6 +747,8 @@ private fun LinkPlayer(
         onBack = onBack,
         sourceLabels = sourceLabels,
         currentSource = currentSource,
-        onPickSource = onPickSource
+        onPickSource = onPickSource,
+        resumeKey = resumeKey,
+        onNext = onNext
     )
 }

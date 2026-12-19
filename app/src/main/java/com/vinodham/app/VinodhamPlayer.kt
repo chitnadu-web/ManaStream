@@ -17,6 +17,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -100,6 +110,10 @@ fun VinodhamPlayer(
     onPickSource: ((Int) -> Unit)? = null,
     embedded: Boolean = false,
     onToggleFullScreen: (() -> Unit)? = null,
+    onNext: (() -> Unit)? = null,
+    onPrevChannel: (() -> Unit)? = null,
+    onNextChannel: (() -> Unit)? = null,
+    resumeKey: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -116,6 +130,7 @@ fun VinodhamPlayer(
     var showTracks by remember { mutableStateOf(false) }
     var showSources by remember { mutableStateOf(false) }
     var touch by remember { mutableIntStateOf(0) }
+    val focusRequester = remember { FocusRequester() }
     val resizeModes = listOf(
         "Fit" to AspectRatioFrameLayout.RESIZE_MODE_FIT,
         "Fill" to AspectRatioFrameLayout.RESIZE_MODE_FILL,
@@ -125,7 +140,13 @@ fun VinodhamPlayer(
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
-            override fun onPlaybackStateChanged(state: Int) { buffering = state == Player.STATE_BUFFERING }
+            override fun onPlaybackStateChanged(state: Int) {
+                buffering = state == Player.STATE_BUFFERING
+                if (state == Player.STATE_ENDED) {
+                    resumeKey?.let { WatchProgress.clear(context, it) }
+                    onNext?.invoke()
+                }
+            }
             override fun onTracksChanged(newTracks: Tracks) { tracks = newTracks }
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { isLive = player.isCurrentMediaItemLive }
         }
@@ -136,8 +157,40 @@ fun VinodhamPlayer(
         val activity = context as? Activity
         if (embedded) return@DisposableEffect onDispose { }
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        val window = activity?.window
+        val insets = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
+        if (window != null) WindowCompat.setDecorFitsSystemWindows(window, false)
+        insets?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        insets?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            insets?.show(WindowInsetsCompat.Type.systemBars())
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
     }
+    // Resume where the viewer left off and keep the saved position fresh.
+    LaunchedEffect(player, resumeKey) {
+        if (resumeKey == null) return@LaunchedEffect
+        val saved = WatchProgress.position(context, resumeKey)
+        if (saved > 10_000) {
+            while (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_BUFFERING) delay(300)
+            if (player.duration == C.TIME_UNSET || saved < player.duration - 30_000) player.seekTo(saved)
+        }
+        while (true) {
+            delay(5000)
+            val total = player.duration
+            if (player.isPlaying && total > 0 && !player.isCurrentMediaItemLive) WatchProgress.save(context, resumeKey, title, player.currentPosition, total)
+        }
+    }
+    DisposableEffect(player, resumeKey) {
+        onDispose {
+            val total = player.duration
+            if (resumeKey != null && total > 0 && !player.isCurrentMediaItemLive) WatchProgress.save(context, resumeKey, title, player.currentPosition, total)
+        }
+    }
+    LaunchedEffect(controlsVisible) {
+        if (!controlsVisible) runCatching { focusRequester.requestFocus() }
+    }
+    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition
@@ -158,6 +211,42 @@ fun VinodhamPlayer(
         modifier
             .fillMaxSize()
             .background(Color.Black)
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val seekable = !isLive && player.isCurrentMediaItemSeekable && duration > 0
+                when (event.key) {
+                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> {
+                        if (player.isPlaying) player.pause() else player.play()
+                        controlsVisible = true; touch++; true
+                    }
+                    Key.MediaFastForward -> { if (seekable) player.seekTo(player.currentPosition + 30_000); controlsVisible = true; touch++; true }
+                    Key.MediaRewind -> { if (seekable) player.seekTo((player.currentPosition - 30_000).coerceAtLeast(0)); controlsVisible = true; touch++; true }
+                    Key.DirectionLeft, Key.DirectionRight -> {
+                        touch++
+                        if (controlsVisible) false else {
+                            if (seekable) player.seekTo((player.currentPosition + if (event.key == Key.DirectionRight) 10_000 else -10_000).coerceAtLeast(0))
+                            controlsVisible = true; true
+                        }
+                    }
+                    Key.DirectionUp, Key.DirectionDown -> {
+                        touch++
+                        when {
+                            controlsVisible -> false
+                            isLive && event.key == Key.DirectionUp && onNextChannel != null -> { onNextChannel(); true }
+                            isLive && event.key == Key.DirectionDown && onPrevChannel != null -> { onPrevChannel(); true }
+                            else -> { controlsVisible = true; true }
+                        }
+                    }
+                    Key.DirectionCenter, Key.Enter -> if (controlsVisible) { touch++; false } else {
+                        controlsVisible = true; true
+                    }
+                    Key.ChannelUp -> if (onNextChannel != null) { onNextChannel(); true } else false
+                    Key.ChannelDown -> if (onPrevChannel != null) { onPrevChannel(); true } else false
+                    else -> false
+                }
+            }
             .pointerInput(locked) {
                 detectTapGestures(onTap = { controlsVisible = !controlsVisible; touch++ })
             }
@@ -238,6 +327,10 @@ fun VinodhamPlayer(
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                     if (!embedded) BarAction("🔓", "Lock") { locked = true; controlsVisible = true; touch++ }
+                    if (isLive && player.isCurrentMediaItemSeekable) BarAction("●", "Go live") { player.seekToDefaultPosition(); touch++ }
+                    if (isLive && onPrevChannel != null) BarAction("▼", "Channel") { onPrevChannel() }
+                    if (isLive && onNextChannel != null) BarAction("▲", "Channel") { onNextChannel() }
+                    if (onNext != null) BarAction("⏭", "Next episode") { onNext() }
                     BarAction("▭", "Resize · ${resizeModes[resizeIndex].first}") { resizeIndex = (resizeIndex + 1) % resizeModes.size; touch++ }
                     if (sourceLabels.size > 1 && onPickSource != null) BarAction("☰", "Source") { showSources = true }
                     BarAction("▮▮▮", "Tracks") { showTracks = true }
