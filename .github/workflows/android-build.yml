@@ -1,4 +1,4 @@
-name: Build Akashavani APK
+name: Build Vinodham APK
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -32,18 +34,31 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon test
 
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Lint (informational)
+        continue-on-error: true
+        run: ./gradlew --no-daemon lintDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Akashavani-debug-apk
+          name: Vinodham-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Vinodham.apk
+          gh release create build-${{ github.run_number }} Vinodham.apk --title "Vinodham 0.1.${{ github.run_number }}" --notes "Build ${{ github.run_number }}" --target ${{ github.sha }}

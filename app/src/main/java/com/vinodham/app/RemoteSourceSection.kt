@@ -1,4 +1,4 @@
-package com.akashavani.app
+package com.vinodham.app
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,7 +59,7 @@ private suspend fun fetchRemoteAkashSources(): List<RemoteAkashSource> = withCon
 fun RemoteSourceSection() {
     var sources by remember { mutableStateOf<List<RemoteAkashSource>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("Remote catalogue has not been refreshed yet.") }
+    var message by remember { mutableStateOf("Supabase Storage playlists are loaded from language folders.") }
     val scope = rememberCoroutineScope()
 
     fun refresh() {
@@ -87,8 +87,9 @@ fun RemoteSourceSection() {
                 }
             }
             Text(message, color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Upload files to Storage → playlists → Telugu, Hindi, English, Tamil, Kannada, Malayalam or Sports. Only categories containing playlists appear in Live TV.", color = Muted, style = MaterialTheme.typography.bodySmall)
             if (sources.isEmpty() && !loading) {
-                Text("No enabled remote sources yet. Add entries in the Supabase source_catalog table.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("No registered URL playlists. Live TV also checks the playlists bucket for M3U/M3U8 files inside language folders.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             sources.forEach { source ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
