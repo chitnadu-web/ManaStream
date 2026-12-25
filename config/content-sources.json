@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "app": "Vinodham",
+  "default_language": "te",
+  "supported_languages": [
+    {
+      "code": "te",
+      "name": "Telugu",
+      "status": "catalogue_available",
+      "catalogue_url": "https://raw.githubusercontent.com/chitnadu-web/Vinodham-Telugu-TV/main/channels/te.json"
+    },
+    {
+      "code": "hi",
+      "name": "Hindi",
+      "status": "catalogue_template"
+    },
+    {
+      "code": "en",
+      "name": "English",
+      "status": "catalogue_template"
+    },
+    {
+      "code": "ta",
+      "name": "Tamil",
+      "status": "catalogue_template"
+    },
+    {
+      "code": "kn",
+      "name": "Kannada",
+      "status": "catalogue_template"
+    },
+    {
+      "code": "ml",
+      "name": "Malayalam",
+      "status": "catalogue_template"
+    }
+  ],
+  "source_types": [
+    {
+      "id": "telugu-channel-directory",
+      "type": "channel_catalogue",
+      "format": "json",
+      "uri": "https://raw.githubusercontent.com/chitnadu-web/Vinodham-Telugu-TV/main/channels/te.json",
+      "enabled": true,
+      "review_status": "metadata_only",
+      "rights_status": "unknown",
+      "note": "132 channel metadata records in the separate directory; records are not verified streams."
+    },
+    {
+      "id": "admin-m3u-playlists",
+      "type": "playlist",
+      "formats": [
+        "m3u",
+        "m3u8"
+      ],
+      "uri": null,
+      "enabled": false,
+      "review_status": "admin_supplied",
+      "rights_status": "must_be_verified",
+      "note": "Admin-managed playlists should be stored separately per language/category."
+    },
+    {
+      "id": "cloudstream-repositories",
+      "type": "provider_registry",
+      "format": "json",
+      "uri": "config/cloudstream-repositories.json",
+      "enabled": false,
+      "review_status": "manual_review_required",
+      "rights_status": "must_be_verified",
+      "note": "Discovery metadata only; not a direct plugin loader."
+    },
+    {
+      "id": "official-broadcaster-pages",
+      "type": "official_watch_pages",
+      "format": "url",
+      "uri": null,
+      "enabled": false,
+      "review_status": "verify_each_url",
+      "rights_status": "provider_terms_apply",
+      "note": "Open broadcaster pages when direct stream playback is not authorised."
+    }
+  ],
+  "aggregation": {
+    "unified_home": true,
+    "repository_per_page": false,
+    "deduplicate": true,
+    "filter_by": [
+      "language",
+      "contentType",
+      "category"
+    ],
+    "show_source_attribution": true,
+    "exclude_unreviewed_playback": true
+  }
+}
