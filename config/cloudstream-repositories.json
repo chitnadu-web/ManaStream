@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-25",
+  "app": "Vinodham",
+  "description": "Metadata catalogue of candidate CloudStream repositories. This is not a list of approved playback sources.",
+  "policy": {
+    "default_enabled": false,
+    "require_manual_review": true,
+    "require_authorised_content": true,
+    "never_bypass_subscription_or_authentication": true,
+    "cloudstream_plugins_are_not_android_app_plugins": true,
+    "integrate_by_native_adapters_only": true
+  },
+  "languages": [
+    "te",
+    "hi",
+    "en",
+    "ta",
+    "kn",
+    "ml"
+  ],
+  "content_types": [
+    "movies",
+    "series",
+    "live_tv",
+    "sports",
+    "documentary",
+    "anime",
+    "radio"
+  ],
+  "repositories": [
+    {
+      "id": "cloudstream-official",
+      "name": "CloudStream Official",
+      "repo_url": "https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json",
+      "project_url": "https://github.com/recloudstream/extensions",
+      "focus": [
+        "public media",
+        "IPTV-org"
+      ],
+      "language_tags": [
+        "en",
+        "multi"
+      ],
+      "content_types": [
+        "video",
+        "live_tv"
+      ],
+      "trust_tier": "official",
+      "integration": "metadata_only",
+      "enabled": false,
+      "notes": "Official CloudStream repository. Port or implement only supported, authorised sources; plugin binaries are not directly loadable by this app."
+    },
+    {
+      "id": "phisher",
+      "name": "Phisher Repo",
+      "repo_url": "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+      "project_url": "https://github.com/phisher98/cloudstream-extensions-phisher",
+      "focus": [
+        "Hindi",
+        "English",
+        "Tamil",
+        "Telugu-labelled plugins",
+        "anime"
+      ],
+      "language_tags": [
+        "hi",
+        "en",
+        "ta",
+        "te"
+      ],
+      "content_types": [
+        "movies",
+        "series",
+        "anime",
+        "live_tv"
+      ],
+      "trust_tier": "community_review_required",
+      "integration": "metadata_only",
+      "enabled": false,
+      "notes": "Large community repo. Individual plugins and content rights must be reviewed; no source is enabled by default."
+    },
+    {
+      "id": "cnc-verse",
+      "name": "CNC Verse",
+      "repo_url": "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/refs/heads/builds/CNC.json",
+      "project_url": "https://github.com/NivinCNC/CNCVerse-Cloud-Stream-Extension",
+      "focus": [
+        "Indian regional movies",
+        "sports",
+        "radio",
+        "live TV"
+      ],
+      "language_tags": [
+        "te",
+        "ta",
+        "hi",
+        "en",
+        "multi"
+      ],
+      "content_types": [
+        "movies",
+        "series",
+        "sports",
+        "live_tv",
+        "radio"
+      ],
+      "trust_tier": "community_review_required",
+      "integration": "metadata_only",
+      "enabled": false,
+      "notes": "Includes regional and sports-labelled providers. Review each provider, dependencies, endpoint and rights before implementing."
+    },
+    {
+      "id": "megix-csx",
+      "name": "Megix / CSX",
+      "repo_url": "https://raw.githubusercontent.com/SaurabhKaperwan/CSX/builds/CS.json",
+      "project_url": "https://github.com/SaurabhKaperwan/CSX",
+      "focus": [
+        "Hindi",
+        "English"
+      ],
+      "language_tags": [
+        "hi",
+        "en"
+      ],
+      "content_types": [
+        "movies",
+        "series"
+      ],
+      "trust_tier": "community_review_required",
+      "integration": "metadata_only",
+      "enabled": false,
+      "notes": "Community sources; validate each provider independently."
+    },
+    {
+      "id": "cs-karma",
+      "name": "CS Karma",
+      "repo_url": "https://raw.githubusercontent.com/Kraptor123/cs-Karma/refs/heads/master/repo.json",
+      "project_url": "https://github.com/Kraptor123/Cs-Karma",
+      "focus": [
+        "sports",
+        "documentaries",
+        "anime",
+        "TVGarden"
+      ],
+      "language_tags": [
+        "en",
+        "multi"
+      ],
+      "content_types": [
+        "sports",
+        "documentary",
+        "anime",
+        "live_tv"
+      ],
+      "trust_tier": "community_review_required",
+      "integration": "metadata_only",
+      "enabled": false,
+      "notes": "Sports and TV-related plugin catalogue. Earlier review found limited Telugu live-channel coverage; re-check current plugin metadata."
+    },
+    {
+      "id": "allforu",
+      "name": "AllForU",
+      "repo_url": "https://raw.githubusercontent.com/RVRBEAST76/allforu-repo/builds/repo.json",
+      "project_url": "https://github.com/RVRBEAST76/allforu-repo",
+      "focus": [
+        "movies",
+        "series",
+        "OTT-labelled providers"
+      ],
+      "language_tags": [
+        "hi",
+        "en",
+        "multi"
+      ],
+      "content_types": [
+        "movies",
+        "series"
+      ],
+      "trust_tier": "community_review_required",
+      "integration": "metadata_only",
+      "enabled": false,
+      "notes": "Do not use providers that bypass subscriptions, authentication or platform access controls. Only authorised playback integrations may be enabled."
+    },
+    {
+      "id": "desi",
+      "name": "Desi Repo",
+      "repo_url": "https://raw.githubusercontent.com/Faisal0786/Desi/main/repo.json",
+      "project_url": "https://github.com/Faisal0786/Desi",
+      "focus": [
+        "South Asian regional content"
+      ],
+      "language_tags": [
+        "hi",
+        "ta",
+        "te",
+        "bn",
+        "multi"
+      ],
+      "content_types": [
+        "movies",
+        "series"
+      ],
+      "trust_tier": "community_review_required",
+      "integration": "metadata_only",
+      "enabled": false,
+      "notes": "Community repo reference from the CloudStream repo index; manifest and plugin status require live validation."
+    },
+    {
+      "id": "mega",
+      "name": "Mega Repo",
+      "repo_url": "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
+      "project_url": "https://github.com/self-similarity/MegaRepo",
+      "focus": [
+        "repository discovery"
+      ],
+      "language_tags": [
+        "multi"
+      ],
+      "content_types": [
+        "repository_manager"
+      ],
+      "trust_tier": "community_review_required",
+      "integration": "do_not_embed",
+      "enabled": false,
+      "notes": "Mega plugin can add other CloudStream repositories. Do not embed or auto-install it; use explicit reviewed repo entries instead."
+    }
+  ]
+}
